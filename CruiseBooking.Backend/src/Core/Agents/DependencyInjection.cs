@@ -27,24 +27,14 @@ public static class DependencyInjection
     /// <returns>El mismo builder, para poder encadenar llamadas.</returns>
     public static IHostApplicationBuilder AddCoreAgentServices(this IHostApplicationBuilder builder)
     {
-        var agentsSettings = builder.Configuration.GetSection(AIProvidersSettings.SectionName).Get<AIProvidersSettings>()
-            ?? new AIProvidersSettings();
+        var agentsSettings = builder.Configuration.GetSection(OpenAIProviderSettings.SectionName).Get<OpenAIProviderSettings>()
+            ?? new OpenAIProviderSettings();
 
-        IChatClient chatClient;
-        if (agentsSettings.External.Enabled)
-        {
-            chatClient = new OpenAIClient(
-                    new ApiKeyCredential(agentsSettings.External.ApiKey),
-                    new OpenAIClientOptions { Endpoint = new Uri(agentsSettings.External.BaseUrl) })
-                .GetChatClient(agentsSettings.External.Model).AsIChatClient();
-        }
-        else
-        {
-            chatClient = new OpenAIClient(
-                    new ApiKeyCredential(string.Empty),
-                    new OpenAIClientOptions { Endpoint = new Uri(agentsSettings.Local.BaseUrl) })
-                .GetChatClient(agentsSettings.Local.Model).AsIChatClient();
-        }
+        // Acepta cualquier endpoint que sea compatible con OpenAI, tanto local como externo
+        var chatClient = new OpenAIClient(
+            new ApiKeyCredential(agentsSettings.ApiKey),
+            new OpenAIClientOptions { Endpoint = new Uri(agentsSettings.BaseUrl) }
+         ).GetChatClient(agentsSettings.Model).AsIChatClient();
 
         builder.Services.AddSingleton<IChatClient>(chatClient);
 

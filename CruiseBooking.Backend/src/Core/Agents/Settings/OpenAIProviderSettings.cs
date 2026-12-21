@@ -1,14 +1,11 @@
 ﻿namespace Core.Agents.Settings;
 
 /// <summary>
-/// Opciones de configuración del proveedor de IA externo (compatible con OpenAI).
+/// Opciones de configuración de los proveedores de IA para los agentes.
 /// </summary>
-public sealed class ExternalProviderSettings
+public sealed class OpenAIProviderSettings
 {
-    /// <summary>
-    /// Obtiene o establece un valor que indica si se debe usar el proveedor externo en lugar del local.
-    /// </summary>
-    public bool Enabled { get; set; }
+    public const string SectionName = "OpenAIProvider";
 
     /// <summary>
     /// Obtiene o establece la URL base del servidor.
