@@ -81,7 +81,7 @@ Clean Architecture split into three bounded hosts (`Core`, `Cruises`, `Jobs`) ov
 
 ## AI Agents (`src/Core/Agents/`)
 
-- **Provider**: `AddCoreAgentServices()` registers a single `IChatClient` singleton — OpenAI when `OpenAI:Enabled`, otherwise `OllamaApiClient`. Agents never talk to a provider SDK directly.
+- **Provider**: `AddCoreAgentServices()` registers a single `IChatClient` singleton — the external provider when `AIProviders:External:Enabled`, otherwise `OllamaApiClient`. Agents never talk to a provider SDK directly.
 - **Agents**: three, built per session by `AgentFactory` and returned as `AgentTeam(Triage, Booking, PostSales)`. Ids in `Common/AgetNames.cs` (`triage_agent`, `booking_agent`, `post_sales_agent`). `triage_agent` has no tools — it only routes and narrates approval outcomes. Shared prompt rules come from `BuildSharedRules()`; keep new prompt text there if it applies to all three.
 - **Workflow**: `WorkflowFactory` builds a star handoff graph (`AgentWorkflowBuilder.CreateHandoffBuilderWith`) — triage ↔ booking, triage ↔ post-sales, never booking ↔ post-sales. It is rebuilt on every turn; there is no MAF checkpointing.
 - **Tools**: methods on `BookingTools` / `PostSalesTools`, exposed via `[DisplayName]` + `[Description]`. Names live as constants in `BookingToolNames` / `PostSalesToolNames` — never hardcode a tool name string. Every tool returns a JSON envelope: `{ "ok": true, ... }` or `{ "ok": false, "error": "..." }`. Keep payloads small (paginate, project to slim records) — the context budget is tight.
@@ -99,8 +99,8 @@ Clean Architecture split into three bounded hosts (`Core`, `Cruises`, `Jobs`) ov
 - `ConnectionStrings:CruisesDb` — PostgreSQL connection string (injected by Aspire; use user secrets standalone)
 - `Keycloak:Authority` / `Keycloak:Audience` — realm URL and client ID
 - `CheckIn:FrontendBaseUrl` — frontend base URL used to build the check-in link
-- `Ollama:BaseUrl` / `Ollama:Model` — local LLM endpoint and model (default agent provider)
-- `OpenAI:Enabled` / `OpenAI:BaseUrl` / `OpenAI:Model` / `OpenAI:ApiKey` — switches the agents to OpenAI (or any OpenAI-compatible gateway); key via user secrets
+- `AIProviders:Local:BaseUrl` / `AIProviders:Local:Model` — local LLM endpoint and model (default agent provider)
+- `AIProviders:External:Enabled` / `AIProviders:External:BaseUrl` / `AIProviders:External:Model` / `AIProviders:External:ApiKey` — switches the agents to an external provider (or any OpenAI-compatible gateway); key via user secrets
 - `Stripe:SecretKey` / `Stripe:PublishableKey` — Stripe API keys (user secrets)
 - `LockedCabins:ExpirationMinutes` — how long a cabin lock survives before cleanup is scheduled
 

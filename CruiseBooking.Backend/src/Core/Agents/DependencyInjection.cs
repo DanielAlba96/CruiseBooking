@@ -10,7 +10,6 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using OllamaSharp;
 using OpenAI;
 using System.ClientModel;
 
@@ -28,23 +27,23 @@ public static class DependencyInjection
     /// <returns>El mismo builder, para poder encadenar llamadas.</returns>
     public static IHostApplicationBuilder AddCoreAgentServices(this IHostApplicationBuilder builder)
     {
-        var openAIOptions = builder.Configuration.GetSection(OpenAISettings.SectionName).Get<OpenAISettings>()
-            ?? new OpenAISettings();
+        var agentsSettings = builder.Configuration.GetSection(AIProvidersSettings.SectionName).Get<AIProvidersSettings>()
+            ?? new AIProvidersSettings();
 
         IChatClient chatClient;
-        if (openAIOptions.Enabled)
+        if (agentsSettings.External.Enabled)
         {
             chatClient = new OpenAIClient(
-                    new ApiKeyCredential(openAIOptions.ApiKey),
-                    new OpenAIClientOptions { Endpoint = new Uri(openAIOptions.BaseUrl) })
-                .GetChatClient(openAIOptions.Model).AsIChatClient();
+                    new ApiKeyCredential(agentsSettings.External.ApiKey),
+                    new OpenAIClientOptions { Endpoint = new Uri(agentsSettings.External.BaseUrl) })
+                .GetChatClient(agentsSettings.External.Model).AsIChatClient();
         }
         else
         {
-            var ollamaOptions = builder.Configuration.GetSection(OllamaSettings.SectionName).Get<OllamaSettings>()
-                ?? new OllamaSettings();
-
-            chatClient = new OllamaApiClient(new Uri(ollamaOptions.BaseUrl), ollamaOptions.Model);
+            chatClient = new OpenAIClient(
+                    new ApiKeyCredential(string.Empty),
+                    new OpenAIClientOptions { Endpoint = new Uri(agentsSettings.Local.BaseUrl) })
+                .GetChatClient(agentsSettings.Local.Model).AsIChatClient();
         }
 
         builder.Services.AddSingleton<IChatClient>(chatClient);
