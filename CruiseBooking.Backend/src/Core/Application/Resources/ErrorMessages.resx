@@ -225,4 +225,12 @@
     <value>No se ha podido calcular el impuesto</value>
     <comment>Reserva alternativa cuando la pasarela no devuelve motivo.</comment>
   </data>
+  <data name="SupportTicketTitleRequired" xml:space="preserve">
+    <value>El título del ticket de soporte es obligatorio.</value>
+    <comment>Creación de un ticket de soporte sin título.</comment>
+  </data>
+  <data name="SupportTicketDescriptionRequired" xml:space="preserve">
+    <value>La descripción del ticket de soporte es obligatoria.</value>
+    <comment>Creación de un ticket de soporte sin descripción.</comment>
+  </data>
 </root>

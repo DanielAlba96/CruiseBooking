@@ -32,6 +32,7 @@ public static class DataServiceCollectionExtensions
         builder.Services.AddScoped<ICabinRepository, CabinRepository>();
         builder.Services.AddScoped<IExtraRepository, ExtraRepository>();
         builder.Services.AddScoped<IUserRepository, UserRepository>();
+        builder.Services.AddScoped<ISupportTicketRepository, SupportTicketRepository>();
 
         return builder;
     }

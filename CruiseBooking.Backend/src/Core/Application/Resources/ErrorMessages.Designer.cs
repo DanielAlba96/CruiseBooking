@@ -302,5 +302,23 @@ namespace Core.Application.Resources {
                 return ResourceManager.GetString("TaxCalculationFailed", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Busca una cadena traducida similar a El título del ticket de soporte es obligatorio.
+        /// </summary>
+        public static string SupportTicketTitleRequired {
+            get {
+                return ResourceManager.GetString("SupportTicketTitleRequired", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Busca una cadena traducida similar a La descripción del ticket de soporte es obligatoria.
+        /// </summary>
+        public static string SupportTicketDescriptionRequired {
+            get {
+                return ResourceManager.GetString("SupportTicketDescriptionRequired", resourceCulture);
+            }
+        }
     }
 }

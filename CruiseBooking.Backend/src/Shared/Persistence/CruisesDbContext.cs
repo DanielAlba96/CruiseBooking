@@ -123,6 +123,14 @@ public class CruisesDbContext(DbContextOptions<CruisesDbContext> options) : DbCo
     /// </value>
     public DbSet<LockedCabin> LockedCabins { get; set; }
 
+    /// <summary>
+    /// Obtiene o establece el conjunto de entidades de tickets de soporte.
+    /// </summary>
+    /// <value>
+    /// Colección de tickets de soporte creados por los usuarios.
+    /// </value>
+    public DbSet<SupportTicket> SupportTickets { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema("dbo");

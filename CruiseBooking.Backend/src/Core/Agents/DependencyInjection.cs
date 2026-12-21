@@ -4,7 +4,9 @@ using Core.Agents.Chat.Compaction;
 using Core.Agents.Chat.Orchestration;
 using Core.Agents.Common;
 using Core.Agents.Common.Middleware;
+using Core.Agents.Decision;
 using Core.Agents.Settings;
+using Core.Application.Abstractions;
 using Microsoft.Agents.AI.Compaction;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
@@ -27,21 +29,27 @@ public static class DependencyInjection
     /// <returns>El mismo builder, para poder encadenar llamadas.</returns>
     public static IHostApplicationBuilder AddCoreAgentServices(this IHostApplicationBuilder builder)
     {
-        var agentsSettings = builder.Configuration.GetSection(OpenAIProviderSettings.SectionName).Get<OpenAIProviderSettings>()
-            ?? new OpenAIProviderSettings();
+        var aiSettings = builder.Configuration.GetSection(AIProvidersSettings.SectionName).Get<AIProvidersSettings>()
+            ?? new AIProvidersSettings();
 
         // Acepta cualquier endpoint que sea compatible con OpenAI, tanto local como externo
         var chatClient = new OpenAIClient(
-            new ApiKeyCredential(agentsSettings.ApiKey),
-            new OpenAIClientOptions { Endpoint = new Uri(agentsSettings.BaseUrl) }
-         ).GetChatClient(agentsSettings.Model).AsIChatClient();
-
+            new ApiKeyCredential(aiSettings.Chat.ApiKey),
+            new OpenAIClientOptions { Endpoint = new Uri(aiSettings.Chat.BaseUrl) }
+         ).GetChatClient(aiSettings.Chat.Model).AsIChatClient();
         builder.Services.AddSingleton<IChatClient>(chatClient);
+
+#pragma warning disable MEAI001 // IDecisionClient esta actualmente en fase experimental.
+        // Usamos un modelo de decision local con un cliente basado en el protoloco System One proporcionado por Microsoft
+        var decisionClient = new LlamaDecisionClient(new Uri(aiSettings.Decision.BaseUrl));
+        builder.Services.AddSingleton<IDecisionClient>(decisionClient);
+#pragma warning restore MEAI001 // IDecisionClient esta actualmente en fase experimental.
 
         builder.Services.AddSingleton<FunctionLoggingMiddleware>();
         builder.Services.AddScoped<IAgentFactory, AgentFactory>();
         builder.Services.AddScoped<IWorkflowFactory, WorkflowFactory>();
         builder.Services.AddScoped<IChatManager, WorkflowChatManager>();
+        builder.Services.AddScoped<ITicketCategoryClassifier, TicketCategoryClassifier>();
 
         builder.Services.AddKeyedScoped<IToolApprovalHandler, ConfirmBookingApprovalHandler>(BookingToolNames.ConfirmBooking);
         builder.Services.AddKeyedScoped<IToolApprovalHandler, PayBookingApprovalHandler>(PostSalesToolNames.PayBooking);

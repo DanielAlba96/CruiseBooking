@@ -1,12 +1,7 @@
 ﻿namespace Core.Agents.Settings;
 
-/// <summary>
-/// Opciones de configuración de los proveedores de IA para los agentes.
-/// </summary>
 public sealed class OpenAIProviderSettings
 {
-    public const string SectionName = "OpenAIProvider";
-
     /// <summary>
     /// Obtiene o establece la URL base del servidor.
     /// </summary>
