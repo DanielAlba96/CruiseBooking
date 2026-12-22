@@ -1,8 +1,9 @@
-﻿using Carter;
+﻿using AgentMemory.Neo4j.Infrastructure;
+using Carter;
+using Core.Agents;
 using Core.Api.Common;
 using Core.Application;
 using Core.Infrastructure;
-using Core.Agents;
 using Scalar.AspNetCore;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -44,6 +45,14 @@ builder.Services.AddOpenTelemetry().WithTracing(t => t.AddSource("CruiseAssistan
 builder.Logging.AddConsole();
 
 var app = builder.Build();
+
+// Configuracion inicial de Neo4j
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    await scope.ServiceProvider
+        .GetRequiredService<ISchemaBootstrapper>()
+        .BootstrapAsync();
+}
 
 app.ApplyMigrations();
 

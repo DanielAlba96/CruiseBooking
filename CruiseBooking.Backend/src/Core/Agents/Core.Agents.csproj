@@ -11,6 +11,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="AgentMemory" Version="2.3.1" />
+    <PackageReference Include="AgentMemory.AgentFramework" Version="2.3.1" />
     <PackageReference Include="Microsoft.Agents.AI" Version="1.29.0" />
     <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.29.0" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />

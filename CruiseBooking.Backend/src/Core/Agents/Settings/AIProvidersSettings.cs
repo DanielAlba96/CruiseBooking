@@ -16,4 +16,5 @@ public sealed class AIProvidersSettings
     /// Proveedor del modelo de decision
     /// </summary>
     public OpenAIProviderSettings Decision { get; set; }
+    public OpenAIProviderSettings Embedding { get; set; }
 }

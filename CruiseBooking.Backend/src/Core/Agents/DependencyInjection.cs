@@ -1,4 +1,6 @@
-﻿using Core.Agents.Chat;
+﻿using AgentMemory;
+using AgentMemory.AgentFramework;
+using Core.Agents.Chat;
 using Core.Agents.Chat.Approvals;
 using Core.Agents.Chat.Compaction;
 using Core.Agents.Chat.Orchestration;
@@ -39,11 +41,36 @@ public static class DependencyInjection
          ).GetChatClient(aiSettings.Chat.Model).AsIChatClient();
         builder.Services.AddSingleton<IChatClient>(chatClient);
 
+        var embeddingClient = new OpenAIClient(
+            new ApiKeyCredential(aiSettings.Embedding.ApiKey),
+            new OpenAIClientOptions { Endpoint = new Uri(aiSettings.Embedding.BaseUrl) });
+        builder.Services.AddEmbeddingGenerator(
+            embeddingClient.GetEmbeddingClient(aiSettings.Embedding.Model).AsIEmbeddingGenerator());
+
 #pragma warning disable MEAI001 // IDecisionClient esta actualmente en fase experimental.
         // Usamos un modelo de decision local con un cliente basado en el protoloco System One proporcionado por Microsoft
         var decisionClient = new LlamaDecisionClient(new Uri(aiSettings.Decision.BaseUrl));
         builder.Services.AddSingleton<IDecisionClient>(decisionClient);
 #pragma warning restore MEAI001 // IDecisionClient esta actualmente en fase experimental.
+
+        // Configurar memoria persistente mediante Neo4j
+        builder.Services.AddNeo4jAgentMemory(
+            configureMemory: _ => { },
+            configureNeo4j: neo4j =>
+            {
+                neo4j.Uri = builder.Configuration["Neo4j:Uri"]!;
+                neo4j.Username = builder.Configuration["Neo4j:Username"]!;
+                neo4j.Password = builder.Configuration["Neo4j:Password"]!;
+                neo4j.EmbeddingDimensions = 1024;
+            },
+            configureLlm: _ => { });
+        builder.Services.AddAgentMemoryFramework(options =>
+        {
+            options.AutoExtractOnPersist = true;
+            options.ContextFormat.IncludeEntities = true;
+            options.ContextFormat.IncludeFacts = true;
+            options.ContextFormat.IncludePreferences = true;
+        });
 
         builder.Services.AddSingleton<FunctionLoggingMiddleware>();
         builder.Services.AddScoped<IAgentFactory, AgentFactory>();

@@ -1,4 +1,6 @@
-﻿using Core.Agents.Common;
+﻿using AgentMemory.AgentFramework;
+using AgentMemory.AgentFramework.Tools;
+using Core.Agents.Common;
 using Core.Agents.Common.Middleware;
 using Core.Agents.Tools;
 using Core.Application.Common.CQRS;
@@ -24,7 +26,10 @@ internal sealed class AgentFactory(
     UserInfo userInfo,
     ILoggerFactory loggerFactory,
     FunctionLoggingMiddleware functionLoggingMiddleware,
-    IHostEnvironment environment) : IAgentFactory
+    IHostEnvironment environment,
+    Neo4jMemoryContextProvider memoryProvider,
+    MemoryToolFactory memoryToolFactory,
+    IServiceProvider serviceProvider) : IAgentFactory
 {
     private const string TelemetrySourceName = "CruiseAssistant";
 
@@ -38,6 +43,8 @@ internal sealed class AgentFactory(
     private readonly UserInfo _userInfo = userInfo;
     private readonly ILoggerFactory _loggerFactory = loggerFactory;
     private readonly FunctionLoggingMiddleware _functionLoggingMiddleware = functionLoggingMiddleware;
+    private readonly Neo4jMemoryContextProvider _memoryProvider = memoryProvider;
+    private readonly IReadOnlyList<AIFunction> _memoryTools = memoryToolFactory.CreateAIFunctions();
 
     /// <inheritdoc />
     public AgentTeam CreateChatAgents(Guid sessionId)
@@ -96,7 +103,8 @@ internal sealed class AgentFactory(
                 AIFunctionFactory.Create(bookingTools.RemoveCabin),
                 AIFunctionFactory.Create(bookingTools.AddExtra),
                 AIFunctionFactory.Create(bookingTools.RemoveExtra),
-                AIFunctionFactory.Create(bookingTools.ConfirmBooking)
+                AIFunctionFactory.Create(bookingTools.ConfirmBooking),
+                .. _memoryTools
             ]
         };
 
@@ -105,8 +113,9 @@ internal sealed class AgentFactory(
             Id = AgentNames.Booking,
             Name = AgentNames.Booking,
             Description = "Especialista en reservas nuevas: busca en el catálogo cruceros, fechas de salida, camarotes y extras, monta el borrador de reserva y lo confirma.",
-            ChatOptions = chatOptions
-        })
+            ChatOptions = chatOptions,
+            AIContextProviders = [_memoryProvider]
+        }).WithMemoryOwnerScoping(serviceProvider)
         .AsBuilder()
         .UseOpenTelemetry(
             sourceName: TelemetrySourceName,
@@ -126,7 +135,8 @@ internal sealed class AgentFactory(
                 AIFunctionFactory.Create(postSalesTools.GetBookingDetail),
                 AIFunctionFactory.Create(postSalesTools.GetPaymentMethods),
                 AIFunctionFactory.Create(postSalesTools.PayBooking),
-                AIFunctionFactory.Create(postSalesTools.CancelBooking)
+                AIFunctionFactory.Create(postSalesTools.CancelBooking),
+                .. _memoryTools
             ]
         };
 
@@ -135,8 +145,9 @@ internal sealed class AgentFactory(
             Id = AgentNames.PostSales,
             Name = AgentNames.PostSales,
             Description = "Especialista en posventa: consulta las reservas que el usuario ya tiene, cobra manualmente las pendientes de pago y las cancela.",
-            ChatOptions = chatOptions
-        })
+            ChatOptions = chatOptions,
+            AIContextProviders = [_memoryProvider]
+        }).WithMemoryOwnerScoping(serviceProvider)
         .AsBuilder()
         .UseOpenTelemetry(
             sourceName: TelemetrySourceName,
@@ -157,7 +168,7 @@ internal sealed class AgentFactory(
         - Responde siempre en español de España (es-ES).
         - Eres parte de un único asistente: no menciones transferencias ni la existencia de otros agentes.
         - No dispones de herramientas de negocio: no busques, no consultes ni ejecutes nada.
-          Tu única acción posible es transferir.
+          Tu única acción posible es transferir, nunca debes responder al usuario.
         - Cuando transfieras, no escribas nada al usuario: responde el especialista.
         - Transfiere en cuanto identifiques la intención. No pidas datos ni detalles antes:
           ya se los pedirá el especialista.
