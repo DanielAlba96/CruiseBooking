@@ -1,6 +1,6 @@
 ﻿namespace Core.Agents.Models;
 
-public abstract record ChatStreamEvent;
+public closed record ChatStreamEvent;
 
 public sealed record ChatStreamEventToken(string Text) : ChatStreamEvent;
 

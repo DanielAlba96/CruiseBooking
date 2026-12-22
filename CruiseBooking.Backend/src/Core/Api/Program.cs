@@ -17,14 +17,10 @@ builder.Services.AddKeycloakAuthentication(
     builder.Environment.IsProduction());
 
 builder.AddCoreInfrastructureServices();
-
 builder.Services.AddCoreApplicationServices();
 builder.AddCoreAgentServices();
 
-builder.Services.AddOpenApi(options =>
-{
-    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
-});
+builder.Services.AddOpenApi(options => options.AddDocumentTransformer<KeycloakOAuth2SecuritySchemeTransformer>());
 
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddMemoryCache();
@@ -62,7 +58,16 @@ if (app.Environment.IsDevelopment())
     {
         options
             .WithTitle("CruiseBooking API")
-            .AddPreferredSecuritySchemes("Bearer");
+            .AddPreferredSecuritySchemes("OAuth2")
+            .AddAuthorizationCodeFlow("OAuth2", flow =>
+            {
+                flow.ClientId = builder.Configuration["Keycloak:ClientId"];
+                flow.RedirectUri = builder.Configuration["Keycloak:RedirectUri"];
+                flow.Pkce = Pkce.Sha256;
+                flow.CredentialsLocation = CredentialsLocation.Body;
+                flow.SelectedScopes = ["openid", "profile"];
+                flow.ClientSecret = builder.Configuration["Keycloak:ClientSecret"];
+            });
     });
 }
 

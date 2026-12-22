@@ -56,7 +56,6 @@ public sealed class ChatModule : ICarterModule
     {
         ChatStreamEventToken t => new SseItem<object>(new { text = t.Text }, TokenEvent),
         ChatStreamEventApproval a => new SseItem<object>(new { callId = a.CallId, summary = a.Summary }, ApprovalRequiredEvent),
-        ChatStreamEventError f => new SseItem<object>(new { reason = f.Reason }, FailedEvent),
-        _ => throw new UnreachableException()
+        ChatStreamEventError f => new SseItem<object>(new { reason = f.Reason }, FailedEvent)
     };
 }
