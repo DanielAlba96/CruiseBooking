@@ -9,13 +9,11 @@ using Core.Agents.Common;
 using Core.Agents.Common.Middleware;
 using Core.Agents.Decision;
 using Core.Agents.Settings;
-using Core.Application.Abstractions;
 using Microsoft.Agents.AI.Compaction;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using OpenAI;
 using System.ClientModel;
 
@@ -83,7 +81,6 @@ public static class DependencyInjection
         builder.Services.AddScoped<IAgentFactory, AgentFactory>();
         builder.Services.AddScoped<IWorkflowFactory, WorkflowFactory>();
         builder.Services.AddScoped<IChatManager, WorkflowChatManager>();
-        builder.Services.AddScoped<ITicketCategoryClassifier, TicketCategoryClassifier>();
 
         builder.Services.AddKeyedScoped<IToolApprovalHandler, ConfirmBookingApprovalHandler>(BookingToolNames.ConfirmBooking);
         builder.Services.AddKeyedScoped<IToolApprovalHandler, PayBookingApprovalHandler>(PostSalesToolNames.PayBooking);
