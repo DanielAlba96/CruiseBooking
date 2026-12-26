@@ -18,10 +18,10 @@ internal interface IAgentFactory
 /// <summary>
 /// Agents and tool instances that serve a single chat session.
 /// </summary>
-/// <param name="Triage">Agent that starts the handoff workflows.</param>
+/// <param name="General">Agent that starts the handoff workflows.</param>
 /// <param name="Booking">Agent that searches the catalogue and handles the booking process</param>
-/// <param name="PostSales">Agent that manages the bookings the user already has</param>
+/// <param name="Management">Agent that manages the bookings the user already has</param>
 internal sealed record AgentTeam(
-    AIAgent Triage,
+    AIAgent General,
     AIAgent Booking,
-    AIAgent PostSales);
+    AIAgent Management);

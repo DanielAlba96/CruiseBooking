@@ -8,47 +8,37 @@
         <MudText Typo="Typo.h5" Color="Color.Primary">Asistente</MudText>
 
         <MudPaper Class="pa-4 flex-grow-1" Elevation="1" Outlined="true" Style="overflow-y: auto;">
-            @if (_messages.Count == 0)
-            {
-                <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center" Class="mud-height-full">
-                    <MudIcon Icon="@Icons.Material.Outlined.Chat" Size="Size.Large" Color="Color.Secondary" />
-                    <MudText Typo="Typo.body1" Color="Color.Secondary">¿En qué puedo ayudarte?</MudText>
-                </MudStack>
-            }
-            else
-            {
-                <MudStack Spacing="3">
-                    @foreach (var msg in _messages)
+            <MudStack Spacing="3">
+                @foreach (var msg in _messages)
+                {
+                    @if (msg.IsError)
                     {
-                        @if (msg.IsError)
-                        {
-                            <MudAlert @key="msg" Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
-                                @msg.Content
-                            </MudAlert>
-                        }
-                        else
-                        {
-                            <div @key="msg" class="@(msg.IsUser ? "d-flex justify-end" : "d-flex justify-start")">
-                                <MudPaper Class="pa-3" Elevation="0"
-                                          Style="@BubbleStyle(msg)">
-                                    @if (msg.IsStreaming && string.IsNullOrEmpty(msg.Content))
-                                    {
-                                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-                                    }
-                                    else if (msg.IsUser)
-                                    {
-                                        <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">@msg.Content</MudText>
-                                    }
-                                    else
-                                    {
-                                        <div class="chat-markdown">@MarkdownRenderer.ToMarkupString(msg.Content)</div>
-                                    }
-                                </MudPaper>
-                            </div>
-                        }
+                        <MudAlert @key="msg" Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">
+                            @msg.Content
+                        </MudAlert>
                     }
-                </MudStack>
-            }
+                    else
+                    {
+                        <div @key="msg" class="@(msg.IsUser ? "d-flex justify-end" : "d-flex justify-start")">
+                            <MudPaper Class="pa-3" Elevation="0"
+                                      Style="@BubbleStyle(msg)">
+                                @if (msg.IsStreaming && string.IsNullOrEmpty(msg.Content))
+                                {
+                                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                                }
+                                else if (msg.IsUser)
+                                {
+                                    <MudText Typo="Typo.body1" Style="white-space: pre-wrap;">@msg.Content</MudText>
+                                }
+                                else
+                                {
+                                    <div class="chat-markdown">@MarkdownRenderer.ToMarkupString(msg.Content)</div>
+                                }
+                            </MudPaper>
+                        </div>
+                    }
+                }
+            </MudStack>
         </MudPaper>
 
         <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">

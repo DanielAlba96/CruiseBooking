@@ -1,4 +1,5 @@
 ﻿using AgentMemory;
+using AgentMemory.Abstractions.Options;
 using AgentMemory.AgentFramework;
 using Core.Agents.Chat;
 using Core.Agents.Chat.Approvals;
@@ -14,6 +15,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using OpenAI;
 using System.ClientModel;
 
@@ -55,7 +57,11 @@ public static class DependencyInjection
 
         // Configurar memoria persistente mediante Neo4j
         builder.Services.AddNeo4jAgentMemory(
-            configureMemory: _ => { },
+            configureMemory: o =>
+            {
+                o.Isolation.Mode = MemoryIsolationMode.StrictMultiTenant;
+                o.SharedRecallBudget = 0;
+            },
             configureNeo4j: neo4j =>
             {
                 neo4j.Uri = builder.Configuration["Neo4j:Uri"]!;
@@ -70,6 +76,7 @@ public static class DependencyInjection
             options.ContextFormat.IncludeEntities = true;
             options.ContextFormat.IncludeFacts = true;
             options.ContextFormat.IncludePreferences = true;
+            options.RecalledMemoryBeforeQuestion = true;
         });
 
         builder.Services.AddSingleton<FunctionLoggingMiddleware>();

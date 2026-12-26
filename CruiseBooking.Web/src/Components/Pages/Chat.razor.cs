@@ -18,7 +18,7 @@ public partial class Chat(IChatApi chatApi, IDialogService dialogService, ISnack
     const string TokenEvent = "token";
     const string ApprovalRequiredEvent = "approval_required";
     const string FailedEvent = "failed";
-    const string GreetingPrompt = "Inicia la conversación saludando brevemente al usuario y ofreciéndole ayuda en la reserva de cruceros";
+    const string GreetingMessage = "¡Hola! Bienvenido a Cruceros Marejada. Desde este chat podemos ayudarle a reservar un crucero adaptado a sus necesidades o realizar cambios en sus reservas existentes.";
 
     static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -42,10 +42,10 @@ public partial class Chat(IChatApi chatApi, IDialogService dialogService, ISnack
     bool _isStreaming;
     CancellationTokenSource? _cts;
 
-    protected override async Task OnInitializedAsync()
+    protected override void OnInitialized()
     {
         _sessionId = Guid.NewGuid();
-        await StreamAssistantAsync(GreetingPrompt);
+        _messages.Add(new ChatMessageVm { IsUser = false, Content = GreetingMessage });
     }
 
     async Task OnInputKeyUp(KeyboardEventArgs e)
@@ -72,12 +72,11 @@ public partial class Chat(IChatApi chatApi, IDialogService dialogService, ISnack
         try
         {
             var errorReason = await RunStreamAsync(triggerMessage);
-            while (errorReason != null)
+            if (errorReason != null)
             {
                 _messages.Clear();
                 _messages.Add(new ChatMessageVm { IsError = true, Content = errorReason });
                 _sessionId = Guid.NewGuid();
-                errorReason = await RunStreamAsync(GreetingPrompt);
             }
         }
         finally

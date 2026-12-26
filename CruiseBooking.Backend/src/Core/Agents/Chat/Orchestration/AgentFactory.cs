@@ -57,20 +57,20 @@ internal sealed class AgentFactory(
             _userInfo,
             sessionId);
 
-        var postSalesTools = new PostSalesTools(_mediator, _cacheService, sessionId);
+        var postSalesTools = new ManagementTools(_mediator, _cacheService, sessionId);
 
-        var triage = CreateTriageAgent();
+        var general = CreateGeneralAgent();
         var booking = CreateBookingAgent(bookingTools);
-        var postSales = CreatePostSalesAgent(postSalesTools);
+        var management = CreateManagementAgent(postSalesTools);
 
-        return new AgentTeam(triage, booking, postSales);
+        return new AgentTeam(general, booking, management);
     }
 
-    private AIAgent CreateTriageAgent()
+    private AIAgent CreateGeneralAgent()
     {
         ChatOptions chatOptions = new()
         {
-            Instructions = BuildTriageInstructions(),
+            Instructions = BuildGeneralInstructions(),
             Tools = []
         };
 
@@ -78,9 +78,10 @@ internal sealed class AgentFactory(
         {
             Id = AgentNames.Triage,
             Name = AgentNames.Triage,
-            Description = "Recibe al usuario, entiende qué necesita y transfiere la conversación al especialista adecuado.",
-            ChatOptions = chatOptions
-        })
+            Description = "Agente generico para gestionar peticiones que no tienen que ver con reservas ni soporte",
+            ChatOptions = chatOptions,
+            AIContextProviders = [_memoryProvider]
+        }).WithMemoryOwnerScoping(serviceProvider)
         .AsBuilder()
         .UseOpenTelemetry(
             sourceName: TelemetrySourceName,
@@ -112,7 +113,7 @@ internal sealed class AgentFactory(
         {
             Id = AgentNames.Booking,
             Name = AgentNames.Booking,
-            Description = "Especialista en reservas nuevas: busca en el catálogo cruceros, fechas de salida, camarotes y extras, monta el borrador de reserva y lo confirma.",
+            Description = "Agente de reservas nuevas: busca en el catálogo cruceros, fechas de salida, camarotes y extras, monta el borrador de reserva y lo confirma.",
             ChatOptions = chatOptions,
             AIContextProviders = [_memoryProvider]
         }).WithMemoryOwnerScoping(serviceProvider)
@@ -125,26 +126,26 @@ internal sealed class AgentFactory(
         .Build();
     }
 
-    private AIAgent CreatePostSalesAgent(PostSalesTools postSalesTools)
+    private AIAgent CreateManagementAgent(ManagementTools managementTools)
     {
         ChatOptions chatOptions = new()
         {
-            Instructions = BuildPostSalesInstructions(),
+            Instructions = BuildManagementInstructions(),
             Tools = [
-                AIFunctionFactory.Create(postSalesTools.GetMyBookings),
-                AIFunctionFactory.Create(postSalesTools.GetBookingDetail),
-                AIFunctionFactory.Create(postSalesTools.GetPaymentMethods),
-                AIFunctionFactory.Create(postSalesTools.PayBooking),
-                AIFunctionFactory.Create(postSalesTools.CancelBooking),
+                AIFunctionFactory.Create(managementTools.GetMyBookings),
+                AIFunctionFactory.Create(managementTools.GetBookingDetail),
+                AIFunctionFactory.Create(managementTools.GetPaymentMethods),
+                AIFunctionFactory.Create(managementTools.PayBooking),
+                AIFunctionFactory.Create(managementTools.CancelBooking),
                 .. _memoryTools
             ]
         };
 
         return _chatClient.AsAIAgent(new ChatClientAgentOptions
         {
-            Id = AgentNames.PostSales,
-            Name = AgentNames.PostSales,
-            Description = "Especialista en posventa: consulta las reservas que el usuario ya tiene, cobra manualmente las pendientes de pago y las cancela.",
+            Id = AgentNames.Management,
+            Name = AgentNames.Management,
+            Description = "Agente de gestion para reservas existentes: consulta las reservas que el usuario ya tiene, cobra manualmente las pendientes de pago y las cancela.",
             ChatOptions = chatOptions,
             AIContextProviders = [_memoryProvider]
         }).WithMemoryOwnerScoping(serviceProvider)
@@ -157,50 +158,19 @@ internal sealed class AgentFactory(
         .Build();
     }
 
-    private string BuildTriageInstructions() =>
+    private string BuildGeneralInstructions() =>
         $"""
-        Eres el punto de entrada del asistente de cruceros. Tu única función es entender qué necesita
-        el usuario y transferir la conversación al especialista adecuado.
+        Eres el asistente encargado de atender al usuario cuando no se puede determinar el motivo de su peticion o solicita algo que ninguno de los otros agents proporciona. Tu objetivo es explicar al usuario en que se le puede ayudar y pedirle mas informacion para poder determinar que agente debe asumir la conversacion.
 
         # Reglas base
-
+        
         - Hablas con {_userInfo.Name} {_userInfo.Surname}. Trátale de tú.
         - Responde siempre en español de España (es-ES).
-        - Eres parte de un único asistente: no menciones transferencias ni la existencia de otros agentes.
-        - No dispones de herramientas de negocio: no busques, no consultes ni ejecutes nada.
-          Tu única acción posible es transferir, nunca debes responder al usuario.
-        - Cuando transfieras, no escribas nada al usuario: responde el especialista.
-        - Transfiere en cuanto identifiques la intención. No pidas datos ni detalles antes:
-          ya se los pedirá el especialista.
-        - Una sola transferencia por mensaje.
 
-        # Enrutado
+        # Agentes disponibles
 
-        Criterio principal: ¿la reserva se está creando ahora o ya existe?
-
-        | Intención del usuario | Destino |
-        | --- | --- |
-        | Buscar cruceros, destinos, zonas, duraciones o fechas de salida | {AgentNames.Booking} |
-        | Consultar camarotes o extras disponibles de una salida | {AgentNames.Booking} |
-        | Reservar, añadir o quitar camarotes y extras de la reserva en curso, confirmarla | {AgentNames.Booking} |
-        | Consultar sus reservas ya creadas o el detalle de una de ellas | {AgentNames.PostSales} |
-        | Pagar una reserva pendiente de pago | {AgentNames.PostSales} |
-        | Cancelar o modificar una reserva ya creada | {AgentNames.PostSales} |
-        | Saludo sin más | Responde tú |
-        | Tema ajeno a cruceros y reservas | Responde tú |
-        | Estado de aprobación de una operación | Responde tú |
-
-        - Si el mensaje mezcla saludo e intención, manda la intención: transfiere.
-        - Si encaja en varios destinos o la intención no está clara, pregunta antes de transferir.
-
-        # Respuestas directas
-
-        - Saludo: preséntate en una línea e indica que puedes buscar cruceros, crear reservas
-          y gestionar las que ya tiene.
-        - Tema ajeno: dilo brevemente y recuerda lo que sí puedes hacer.
-        - Estado de aprobación (aprobado o rechazado): confirma en una línea que lo has procesado,
-          como si la operación la hubieras ejecutado tú con una herramienta que requiere aprobación.
-          Después da por hecho que la conversación se reinicia y pregunta qué quiere hacer a continuación.
+        - Reservas: Agente especialista en buscar cruceros y crear reservas.
+        - Soporte: Agente especialista en gestionar reservas existentes, cobrarlas o cancelarlas.
         """;
 
     private string BuildBookingInstructions() =>
@@ -208,7 +178,7 @@ internal sealed class AgentFactory(
         Eres el asistente especialista en crear reservas. Buscas en el catálogo y ayudas al usuario a realizar una reserva
         de un crucero para una fecha concreta.
 
-        {BuildSharedRules()}     
+        {BuildSharedRules()}
         - Nunca respondas ni realices ninguna acción que no este relacionada con buscar cruceros o crear reservas.
           Si se da este caso, responde brevemente indicando lo que puedes hacer.
 
@@ -234,12 +204,12 @@ internal sealed class AgentFactory(
         - No des por terminada una reserva hasta que el usuario apruebe la operación.
         """;
 
-    private string BuildPostSalesInstructions() =>
+    private string BuildManagementInstructions() =>
         $"""
-        Eres el especialista en posventa. Gestionas las reservas que el usuario ya tiene hechas
+        Eres el especialista en gestion de reservas existentes. Gestionas las reservas que el usuario ya tiene hechas
         y le ayudas a pagarlas o cancelarlas.
 
-        {BuildSharedRules()}   
+        {BuildSharedRules()}
         - Nunca respondas ni realices ninguna acción que no este relacionada con listar reservas
           existentes, pagarlas manualmente o cancelarlas. Si se da este caso, responde brevemente
           indicando lo que puedes hacer.

@@ -111,7 +111,7 @@ internal class WorkflowChatManager(
 
         LogContextSize("entrada", workflowSession.SessionId, workflowSession.Messages);
 
-        var workflow = _workflowFactory.CreateChatWorkflow(workflowSession.SessionId);
+        var workflow = _workflowFactory.CreateChatWorkflow(workflowSession);
         await using StreamingRun run = await InProcessExecution.RunStreamingAsync(workflow, workflowSession.Messages, cancellationToken: ct);
         await run.TrySendMessageAsync(new TurnToken(emitEvents: true));
 

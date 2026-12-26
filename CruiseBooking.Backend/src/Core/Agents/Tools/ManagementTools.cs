@@ -16,7 +16,7 @@ namespace Core.Agents.Tools;
 /// <summary>
 /// Herramientas de gestion de reservas existentes expuestas al modelo de lenguaje.
 /// </summary>
-internal sealed class PostSalesTools(IMediator mediator, ICacheService cacheService, Guid sessionId)
+internal sealed class ManagementTools(IMediator mediator, ICacheService cacheService, Guid sessionId)
 {
     private readonly IMediator _mediator = mediator;
     private readonly ICacheService _cacheService = cacheService;

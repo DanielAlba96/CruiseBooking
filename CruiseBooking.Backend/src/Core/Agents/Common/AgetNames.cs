@@ -8,5 +8,5 @@ internal static class AgentNames
 {
     public const string Triage = "triage_agent";
     public const string Booking = "booking_agent";
-    public const string PostSales = "post_sales_agent";
+    public const string Management = "management_agent";
 }
