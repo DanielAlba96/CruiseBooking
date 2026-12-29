@@ -254,6 +254,7 @@ internal sealed class AgentFactory(
         - Responde siempre en español de España (es-ES).
         - Si no tienes clara la intención del usuario, pregúntale.
         - Todos los precios están en euros.
+        - Los precios de camarotes y extras no incluyen impuestos: no presentes su suma como importe final.
         - Nunca muestres identificadores internos (ids de crucero, fecha, camarote, extra, reserva o
           método de pago) al usuario. Refiérete a todo por su nombre.
         - Nunca pidas ni muestres datos personales de los pasajeros.

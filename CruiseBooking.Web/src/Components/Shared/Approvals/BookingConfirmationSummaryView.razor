@@ -19,7 +19,10 @@
 
 <MudDivider Class="my-3" />
 
-<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-    <MudText Typo="Typo.subtitle1">Total</MudText>
-    <MudText Typo="Typo.h6" Color="Color.Primary">@DisplayFormat.Price(Summary.Total)</MudText>
-</MudStack>
+<SummaryTotalsView Subtotal="Summary.Subtotal"
+                   TaxPercentage="@Summary.TaxPercentage"
+                   Total="Summary.Total" />
+
+<MudText Typo="Typo.caption" Color="Color.Secondary">
+    El cobro se realizará más adelante y el impuesto se calculará en ese momento.
+</MudText>

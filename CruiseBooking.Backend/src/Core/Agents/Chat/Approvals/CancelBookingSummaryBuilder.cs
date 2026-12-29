@@ -29,6 +29,6 @@ internal class CancelBookingSummaryBuilder(IMediator mediator) : IApprovalSummar
              [.. booking.Cabins.Select(c => new SummaryCabinLine(c.TypeName, c.Occupants, c.Price))],
              [.. booking.Extras.Select(e => new SummaryExtraLine(e.Name, e.Price))],
              alreadyCharged,
-             alreadyCharged ? booking.Cabins.Sum(c => c.Price) + booking.Extras.Sum(e => e.Price) : 0m);
+             alreadyCharged ? booking.ChargeAmount : 0m);
     }
 }

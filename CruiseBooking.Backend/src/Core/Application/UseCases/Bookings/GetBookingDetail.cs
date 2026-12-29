@@ -56,6 +56,7 @@ public sealed class GetBookingDetailHandler(
             PassengerCount = booking.Cabins?.Sum(c => c.Occupants) ?? 0,
             CreatedAt = booking.CreatedAt,
             ChargedAt = booking.ChargedAt,
+            ChargeAmount = booking.ChargeAmount,
             RefundedAt = booking.RefundedAt,
             Cabins = [.. booking.Cabins?.Select(bc => new GetCurrentUserBookingCabinDtoResponse
             {

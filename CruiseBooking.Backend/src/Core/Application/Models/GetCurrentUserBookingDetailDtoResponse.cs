@@ -124,6 +124,12 @@ public class GetCurrentUserBookingDetailDtoResponse
     public DateTime? ChargedAt { get; set; }
 
     /// <summary>
+    /// Importe cobrado, impuestos incluidos.
+    /// </summary>
+    /// <value>Cero si la reserva no se ha cobrado.</value>
+    public decimal ChargeAmount { get; set; }
+
+    /// <summary>
     /// Fecha en la que se realizó el reembolso.
     /// </summary>
     /// <value>Fecha y hora en formato UTC, o nulo si no se ha reembolsado.</value>

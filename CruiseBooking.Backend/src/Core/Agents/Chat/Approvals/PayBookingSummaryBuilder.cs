@@ -38,12 +38,17 @@ internal class PayBookingSummaryBuilder(IMediator mediator) : IApprovalSummaryBu
             (int)paymentMethod.Card.ExpMonth,
             (int)paymentMethod.Card.ExpYear);
 
+        var subtotal = booking.Cabins.Sum(c => c.Price) + booking.Extras.Sum(e => e.Price);
+        var taxed = await _mediator.Send(new GetTaxRate(subtotal), cancellationToken);
+
         return new PaymentSummary(
             "Resumen del cobro",
             new(booking.Id, booking.Name, booking.Destination, booking.ShipName, booking.StartDate, booking.EndDate),
             [.. booking.Cabins.Select(c => new SummaryCabinLine(c.TypeName, c.Occupants, c.Price))],
             [.. booking.Extras.Select(e => new SummaryExtraLine(e.Name, e.Price))],
             card,
-            booking.Cabins.Sum(c => c.Price) + booking.Extras.Sum(e => e.Price));
+            subtotal,
+            taxed.TaxPercentage,
+            taxed.TotalAmount);
     }
 }

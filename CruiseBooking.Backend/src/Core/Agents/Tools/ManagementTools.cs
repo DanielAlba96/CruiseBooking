@@ -54,16 +54,22 @@ internal sealed class ManagementTools(IMediator mediator)
         [Description("Id de la reserva")] int bookingId)
     {
         GetCurrentUserBookingDetailDtoResponse booking;
+        decimal subtotal;
+        decimal total;
         try
         {
             booking = await _mediator.Send(new GetBookingDetail(bookingId));
+            subtotal = booking.Cabins.Sum(c => c.Price) + booking.Extras.Sum(e => e.Price);
+
+            // Lo ya cobrado manda; si no hay cargo, se calcula el impuesto que se aplicaría ahora.
+            total = booking.ChargedAt.HasValue
+                ? booking.ChargeAmount
+                : (await _mediator.Send(new GetTaxRate(subtotal))).TotalAmount;
         }
         catch (ControlledException ex)
         {
             return JsonSerializer.Serialize(new { error = ex.Message });
         }
-
-        var total = booking.Cabins.Sum(c => c.Price) + booking.Extras.Sum(e => e.Price);
 
         return JsonSerializer.Serialize(new
         {
@@ -80,7 +86,8 @@ internal sealed class ManagementTools(IMediator mediator)
                 name = e.Name,
                 price = e.Price
             }),
-            total
+            subtotal_without_taxes = subtotal,
+            total_with_taxes = total
         });
     }
 

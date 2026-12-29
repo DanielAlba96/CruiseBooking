@@ -1,0 +1,14 @@
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+    <MudText Typo="Typo.body2" Color="Color.Secondary">Subtotal</MudText>
+    <MudText Typo="Typo.body2">@DisplayFormat.Price(Subtotal)</MudText>
+</MudStack>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+    <MudText Typo="Typo.body2" Color="Color.Secondary">Impuestos @(TaxPercentage)%</MudText>
+    <MudText Typo="Typo.body2">@DisplayFormat.Price(Total - Subtotal)</MudText>
+</MudStack>
+
+<MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+    <MudText Typo="Typo.subtitle1">@TotalLabel</MudText>
+    <MudText Typo="Typo.h6" Color="Color.Primary">@DisplayFormat.Price(Total)</MudText>
+</MudStack>

@@ -67,7 +67,9 @@ public sealed record SummaryPaymentMethod(string Brand, string Last4, int ExpMon
 /// <param name="DepartureDate">Fecha de salida en UTC.</param>
 /// <param name="Cabins">Camarotes seleccionados.</param>
 /// <param name="Extras">Extras seleccionados.</param>
-/// <param name="Total">Importe total de la reserva.</param>
+/// <param name="Subtotal">Suma de camarotes y extras, sin impuestos.</param>
+/// <param name="TaxPercentage">Porcentaje de impuesto aplicado.</param>
+/// <param name="Total">Importe estimado con impuestos; el definitivo se calcula al cobrar.</param>
 public sealed record BookingConfirmationSummary(
     string Title,
     string CruiseName,
@@ -75,6 +77,8 @@ public sealed record BookingConfirmationSummary(
     DateTime DepartureDate,
     IReadOnlyList<SummaryCabinLine> Cabins,
     IReadOnlyList<SummaryExtraLine> Extras,
+    decimal Subtotal,
+    string TaxPercentage,
     decimal Total) : ApprovalSummary(Title);
 
 /// <summary>
@@ -85,13 +89,17 @@ public sealed record BookingConfirmationSummary(
 /// <param name="Cabins">Camarotes de la reserva.</param>
 /// <param name="Extras">Extras de la reserva.</param>
 /// <param name="PaymentMethod">Método de pago elegido.</param>
-/// <param name="Amount">Importe a cobrar.</param>
+/// <param name="Subtotal">Suma de camarotes y extras, sin impuestos.</param>
+/// <param name="TaxPercentage">Porcentaje de impuesto aplicado.</param>
+/// <param name="Amount">Importe a cobrar, impuestos incluidos.</param>
 public sealed record PaymentSummary(
     string Title,
     SummaryBookingHeader Booking,
     IReadOnlyList<SummaryCabinLine> Cabins,
     IReadOnlyList<SummaryExtraLine> Extras,
     SummaryPaymentMethod PaymentMethod,
+    decimal Subtotal,
+    string TaxPercentage,
     decimal Amount) : ApprovalSummary(Title);
 
 /// <summary>
@@ -102,7 +110,7 @@ public sealed record PaymentSummary(
 /// <param name="Cabins">Camarotes de la reserva.</param>
 /// <param name="Extras">Extras de la reserva.</param>
 /// <param name="AlreadyCharged">Indica si la reserva ya está cobrada.</param>
-/// <param name="RefundAmount">Importe a reembolsar; cero si la reserva no está cobrada.</param>
+/// <param name="RefundAmount">Importe a reembolsar, impuestos incluidos; cero si la reserva no está cobrada.</param>
 public sealed record CancellationSummary(
     string Title,
     SummaryBookingHeader Booking,
