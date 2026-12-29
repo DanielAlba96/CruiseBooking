@@ -61,15 +61,6 @@ namespace Core.Agents.Resources {
         }
         
         /// <summary>
-        ///   Busca una cadena traducida similar a La solicitud de aprobación de la herramienta {0} no corresponde al tipo {1} esperado por el manejador..
-        /// </summary>
-        public static string ApprovalRequestTypeMismatch {
-            get {
-                return ResourceManager.GetString("ApprovalRequestTypeMismatch", resourceCulture);
-            }
-        }
-
-        /// <summary>
         ///   Busca una cadena traducida similar a Se ha producido un error que impide continuar con la conversación..
         /// </summary>
         public static string ChatStreamFailed {

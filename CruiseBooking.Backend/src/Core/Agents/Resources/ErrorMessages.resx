@@ -117,10 +117,6 @@
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
-  <data name="ApprovalRequestTypeMismatch" xml:space="preserve">
-    <value>La solicitud de aprobación de la herramienta {0} no corresponde al tipo {1} esperado por el manejador.</value>
-    <comment>{0} = nombre de la herramienta; {1} = tipo concreto de solicitud que atiende el manejador. Ocurre con entradas de caché sin discriminador polimórfico.</comment>
-  </data>
   <data name="ChatStreamFailed" xml:space="preserve">
     <value>Se ha producido un error que impide continuar con la conversación.</value>
     <comment>El workflow de chat falla o la preparación de una aprobación no se puede completar.</comment>
