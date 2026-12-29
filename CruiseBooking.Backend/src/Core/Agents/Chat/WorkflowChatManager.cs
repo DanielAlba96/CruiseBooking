@@ -6,7 +6,6 @@ using Core.Agents.Resources;
 using Core.Application.Models;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Shared.Domain.Services;
 using System.Runtime.CompilerServices;
@@ -14,25 +13,20 @@ using System.Runtime.CompilerServices;
 namespace Core.Agents.Chat;
 
 /// <summary>
-/// Gestor de chat en forma de workflow con handoff.
-/// Un agente de triage delega en 2 especialistas segun la petición del usuario.
-/// En el momento del desarrollo existe un bug en MAF que impide solicitar
-/// aprobacion para ejecutar herramientas cuando se usan workflows con handoff
-/// por un problema en los checkpoints, asi que usar una alternativa manual.
-/// <see href="https://github.com/microsoft/agent-framework/issues/5621">Ver issue en GitHub</see>.
+/// Gestor de chat mediante un workflow con forma de grafo.
+/// Un nodo de decision determina cual de los agentes disponibles debe responder a cada mensaje del usuario.
+/// Las aprobacionbes se realizan de forma nativa con MAF.
 /// </summary>
 internal class WorkflowChatManager(
     IWorkflowFactory workflowFactory,
     ICacheService cacheService,
     UserInfo userInfo,
-    IServiceProvider serviceProvider,
     IChatReducer reducer,
     ILogger<WorkflowChatManager> logger) : IChatManager
 {
     private readonly ICacheService _cacheService = cacheService;
     private readonly UserInfo _userInfo = userInfo;
     private readonly IWorkflowFactory _workflowFactory = workflowFactory;
-    private readonly IServiceProvider _serviceProvider = serviceProvider;
     private readonly IChatReducer _reducer = reducer;
     private readonly ILogger<WorkflowChatManager> _logger = logger;
 
@@ -44,7 +38,7 @@ internal class WorkflowChatManager(
     {
         var workflowSession = await LoadSessionAsync(sessionId);
 
-        await foreach (var e in StreamChatCoreAsync(workflowSession, new ChatMessage(ChatRole.User, message), ct))
+        await foreach (var e in StreamChatCoreAsync(workflowSession, new ChatMessage(ChatRole.User, message), null, ct))
             yield return e;
     }
 
@@ -55,63 +49,36 @@ internal class WorkflowChatManager(
         bool approved, 
         [EnumeratorCancellation] CancellationToken ct = default)
     {
-        var preparation = await PrepareApprovalAsync(sessionId, toolCallId, approved, ct);
-        if (preparation.Session is null || preparation.Message is null)
+        var workflowSession = await LoadSessionAsync(sessionId);
+        var pendingApproval = await _cacheService.GetAsync<PendingApproval>(ChatCacheKeyReference.PendingApproval(sessionId), ct);
+        if (pendingApproval is null
+            || pendingApproval.CallId != toolCallId
+            || pendingApproval.UserId != _userInfo.Id)
         {
             yield return new ChatStreamEventError(ErrorMessages.ChatStreamFailed);
             yield break;
         }
 
-        await foreach (var e in StreamChatCoreAsync(preparation.Session, new ChatMessage(ChatRole.User, preparation.Message), ct))
+        await _cacheService.RemoveAsync(ChatCacheKeyReference.PendingApproval(sessionId), ct);
+
+        await foreach (var e in StreamChatCoreAsync(workflowSession, null, new ApprovalResume(pendingApproval, approved), ct))
             yield return e;
-    }
-
-    private async Task<ApprovalPreparation> PrepareApprovalAsync(
-        Guid sessionId,
-        string toolCallId,
-        bool approved,
-        CancellationToken ct)
-    {
-        var workflowSession = await LoadSessionAsync(sessionId);
-        var approvalKey = ChatCacheKeyReference.ManualApproval(sessionId);
-
-        try
-        {
-            var approvalRequest = await _cacheService.GetAsync<ToolApprovalRequest>(approvalKey, ct);
-            if (approvalRequest is null || !approvalRequest.CallId.Equals(toolCallId))
-            {
-                _logger.LogWarning("No se encuentra la aprobación {ToolCallId} de la sesión {SessionId}", toolCallId, sessionId);
-                return new ApprovalPreparation(null, null);
-            }
-
-            var handler = _serviceProvider.GetKeyedService<IToolApprovalHandler>(approvalRequest.ToolName);
-            if (!approved)
-                return new ApprovalPreparation(workflowSession, $"Rechazado: {approvalRequest.CallId}");
-
-            await handler!.HandleAsync(sessionId, approvalRequest, approved, ct);
-            return new ApprovalPreparation(workflowSession, $"Aprobado: {approvalRequest.CallId}");
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Error procesando la aprobación {ToolCallId} de la sesión {SessionId}", toolCallId, sessionId);
-            return new ApprovalPreparation(null, null);
-        }
-        finally
-        {
-            await _cacheService.RemoveAsync(approvalKey, ct);
-        }
     }
 
     private async IAsyncEnumerable<ChatStreamEvent> StreamChatCoreAsync(
         WorkflowSession workflowSession,
-        ChatMessage message,
+        ChatMessage? message,
+        ApprovalResume? approvalResume,
         [EnumeratorCancellation] CancellationToken ct = default)
     {
-        workflowSession.Messages.Add(message);
+        if (message is not null)
+        {
+            workflowSession.Messages.Add(message);
+        }
 
         LogContextSize("entrada", workflowSession.SessionId, workflowSession.Messages);
 
-        var workflow = _workflowFactory.CreateChatWorkflow(workflowSession);
+        var workflow = _workflowFactory.CreateChatWorkflow(workflowSession, approvalResume);
         await using StreamingRun run = await InProcessExecution.RunStreamingAsync(workflow, workflowSession.Messages, cancellationToken: ct);
         await run.TrySendMessageAsync(new TurnToken(emitEvents: true));
 
@@ -129,6 +96,15 @@ internal class WorkflowChatManager(
                     newMessages = output.As<List<ChatMessage>>();
                     break;
 
+                case ApprovalEvent approvalEvent:
+                    await _cacheService.SetAsync(
+                        ChatCacheKeyReference.PendingApproval(workflowSession.SessionId),
+                        approvalEvent.Approval,
+                        TimeSpan.FromMinutes(10),
+                        ct);
+                    yield return new ChatStreamEventApproval(approvalEvent.Approval.CallId, approvalEvent.Approval.Summary);
+                    break;
+
                 case WorkflowErrorEvent:
                 case ExecutorFailedEvent:
                     yield return new ChatStreamEventError(ErrorMessages.ChatStreamFailed);
@@ -138,13 +114,6 @@ internal class WorkflowChatManager(
 
         if (newMessages is { Count: > 0 })
             workflowSession = workflowSession with { Messages = Sanitize(newMessages) };
-
-        var approvalRequest = await _cacheService.GetAsync<ToolApprovalRequest>(ChatCacheKeyReference.ManualApproval(workflowSession.SessionId), ct);
-        if (approvalRequest is not null)
-        {
-            workflowSession.Messages.Add(new ChatMessage(ChatRole.Assistant, $"Pendiente de aprobación del usuario: {approvalRequest.CallId}"));
-            yield return new ChatStreamEventApproval(approvalRequest.CallId, approvalRequest.Summary);
-        }
 
         var compactedMessages = await _reducer.ReduceAsync(workflowSession.Messages, ct);
         workflowSession = workflowSession with
@@ -233,6 +202,4 @@ internal class WorkflowChatManager(
         FunctionCallContent call => call.Name.Length + 32,
         _ => 0
     };
-
-    private sealed record ApprovalPreparation(WorkflowSession? Session, string? Message);
 }

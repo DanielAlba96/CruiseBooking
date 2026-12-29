@@ -55,9 +55,10 @@ internal sealed class AgentFactory(
             _jobService,
             _cacheService,
             _userInfo,
-            sessionId);
+            sessionId,
+            _mediator);
 
-        var postSalesTools = new ManagementTools(_mediator, _cacheService, sessionId);
+        var postSalesTools = new ManagementTools(_mediator);
 
         var general = CreateGeneralAgent();
         var booking = CreateBookingAgent(bookingTools);
@@ -104,7 +105,7 @@ internal sealed class AgentFactory(
                 AIFunctionFactory.Create(bookingTools.RemoveCabin),
                 AIFunctionFactory.Create(bookingTools.AddExtra),
                 AIFunctionFactory.Create(bookingTools.RemoveExtra),
-                AIFunctionFactory.Create(bookingTools.ConfirmBooking),
+                new ApprovalRequiredAIFunction(AIFunctionFactory.Create(bookingTools.ConfirmBooking)),
                 .. _memoryTools
             ]
         };
@@ -135,8 +136,8 @@ internal sealed class AgentFactory(
                 AIFunctionFactory.Create(managementTools.GetMyBookings),
                 AIFunctionFactory.Create(managementTools.GetBookingDetail),
                 AIFunctionFactory.Create(managementTools.GetPaymentMethods),
-                AIFunctionFactory.Create(managementTools.PayBooking),
-                AIFunctionFactory.Create(managementTools.CancelBooking),
+                new ApprovalRequiredAIFunction(AIFunctionFactory.Create(managementTools.PayBooking)),
+                new ApprovalRequiredAIFunction(AIFunctionFactory.Create(managementTools.CancelBooking)),
                 .. _memoryTools
             ]
         };

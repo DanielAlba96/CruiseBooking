@@ -4,16 +4,17 @@ This application is the backend for a cruise booking system.
 
 ## Tech Stack
 
-- **.NET 10** — all projects target `net10.0`
+- **.NET 11** — projects target `net11.0`, except `aspire/AppHost` and `aspire/ServiceDefaults` (`net10.0`)
 - **ASP.NET Core Minimal APIs + Carter** — REST endpoints defined in `src/Core/Api/Endpoints/`
 - **HotChocolate 15** — GraphQL layer at `/graphql`, hosted by `src/Cruises/Api/`; query types in `src/Cruises/Api/GraphQL/`
-- **Entity Framework Core 10 + Npgsql** — PostgreSQL via `IDbContextFactory<CruisesDbContext>`; DbContext, entity configurations, repositories, and migrations all live in `src/Shared/Persistence/`
+- **Entity Framework Core 11 + Npgsql** — PostgreSQL via `IDbContextFactory<CruisesDbContext>`; DbContext, entity configurations, repositories, and migrations all live in `src/Shared/Persistence/`
 - **Dapr** — workflow orchestration (`src/Core/Infraestructure/Workflows/`), pub/sub over RabbitMQ, background jobs (`src/Jobs/`), and a Redis-backed state store (`cachestore`) used by `DaprCacheService` for chat session state
 - **RabbitMQ** — Dapr pub/sub transport between Core and Jobs (`jobs-pub-sub` component, topic `jobs`)
 - **Keycloak** — JWT auth (`JwtBearerDefaults`); authority/audience configured in `appsettings.json` under `Keycloak:`. Not orchestrated by Aspire — run it manually (see `aspire/AppHost/keycloak/start-keycloak.txt`, realm export in the same folder)
 - **Stripe** — payments, payment methods, refunds and tax rates via `StripePaymentService` (`Stripe.net`)
-- **Microsoft Agent Framework 1.17** (`Microsoft.Agents.AI`, `Microsoft.Agents.AI.Workflows`) — multi-agent chat assistant in `src/Core/Agents/`: handoff workflow, tools, manual tool approval, context compaction
-- **Ollama / OpenAI** — interchangeable `IChatClient` providers for the agents. `OllamaApiClient` by default; `Microsoft.Extensions.AI.OpenAI` when `OpenAI:Enabled` is `true`
+- **Microsoft Agent Framework 1.29** (`Microsoft.Agents.AI`, `Microsoft.Agents.AI.Workflows`) — multi-agent chat assistant in `src/Core/Agents/`: graph workflow, tools, native tool approval, persistent memory, context compaction
+- **OpenAI-compatible model endpoints** — chat and embeddings through `Microsoft.Extensions.AI.OpenAI`; agent routing through a decision model (`LlamaDecisionClient`, `POST /systemone`)
+- **Neo4j** — persistent agent memory (`AgentMemory`); not orchestrated by Aspire
 - **MailKit** — email via `SmtpEmailService` in `src/Jobs/Infrastructure/`; dev SMTP trapped by Mailpit container
 - **PDFsharp-MigraDoc** — invoice PDF generation in `src/Jobs/Application/Services/Impl/InvoiceService.cs`
 - **.NET Aspire 13** — `aspire/AppHost/` orchestrates containers and the three API hosts
@@ -50,12 +51,12 @@ Clean Architecture split into three bounded hosts (`Core`, `Cruises`, `Jobs`) ov
 
 | Project | Role |
 |---|---|
-| `src/Shared/Domain/` | Entities, enums, repository interfaces (`IBookingRepository`, `IUserRepository`, …), service interfaces (`IPaymentService`, `IEmailService`, `IJobService`, `IWorkflowService`, `IChatManager`), shared models, `ControlledException` base |
+| `src/Shared/Domain/` | Entities, enums, repository interfaces (`IBookingRepository`, `IUserRepository`, …), service interfaces (`IPaymentService`, `IEmailService`, `IJobService`, `IWorkflowService`), shared models, `ControlledException` base |
 | `src/Shared/Persistence/` | EF Core `CruisesDbContext`, entity `Configurators/`, repository implementations, migrations, `DbSeeder` |
 | `src/Core/Application/` | Use cases (request + response + handler), custom CQRS mediator (`Common/CQRS/`), application exceptions, DTOs/models |
 | `src/Core/Infraestructure/` | Dapr workflows/activities, `StripePaymentService`, `DaprJobService`, `DaprWorkflowService`, `Settings/` |
 | `src/Core/Api/` | Minimal API + Carter REST endpoints, Keycloak auth, OpenAPI/Scalar, `GlobalExceptionHandler`, Dapr components in `ResourcesLocal/` |
-| `src/Core/Agents/` | MAF chat assistant: `WorkflowChatManager`, `Chat/Orchestration/` (agent + workflow factories), `Chat/Approvals/`, `Chat/Compaction/`, `Tools/`, `Models/`, `Common/`, `Settings/` |
+| `src/Core/Agents/` | MAF chat assistant: `WorkflowChatManager`, `Chat/Orchestration/` (agent + workflow factories), `Chat/Approvals/`, `Chat/Compaction/`, `Decision/`, `Tools/`, `Models/`, `Common/`, `Settings/` |
 | `src/Cruises/Api/` | HotChocolate GraphQL host (read-only); depends only on `Shared.Persistence` |
 | `src/Jobs/Application/` | Jobs as use cases (`IJob` keyed implementations + `IJobResolver`), `InvoiceService` |
 | `src/Jobs/Infrastructure/` | `SmtpEmailService`, `Options/` |
@@ -81,12 +82,16 @@ Clean Architecture split into three bounded hosts (`Core`, `Cruises`, `Jobs`) ov
 
 ## AI Agents (`src/Core/Agents/`)
 
-- **Provider**: `AddCoreAgentServices()` registers a single `IChatClient` singleton — the external provider when `AIProviders:External:Enabled`, otherwise `OllamaApiClient`. Agents never talk to a provider SDK directly.
-- **Agents**: three, built per session by `AgentFactory` and returned as `AgentTeam(Triage, Booking, PostSales)`. Ids in `Common/AgetNames.cs` (`triage_agent`, `booking_agent`, `post_sales_agent`). `triage_agent` has no tools — it only routes and narrates approval outcomes. Shared prompt rules come from `BuildSharedRules()`; keep new prompt text there if it applies to all three.
-- **Workflow**: `WorkflowFactory` builds a star handoff graph (`AgentWorkflowBuilder.CreateHandoffBuilderWith`) — triage ↔ booking, triage ↔ post-sales, never booking ↔ post-sales. It is rebuilt on every turn; there is no MAF checkpointing.
-- **Tools**: methods on `BookingTools` / `PostSalesTools`, exposed via `[DisplayName]` + `[Description]`. Names live as constants in `BookingToolNames` / `PostSalesToolNames` — never hardcode a tool name string. Every tool returns a JSON envelope: `{ "ok": true, ... }` or `{ "ok": false, "error": "..." }`. Keep payloads small (paginate, project to slim records) — the context budget is tight.
-- **Manual approval**: `confirm_booking`, `pay_booking` and `cancel_booking` must **never** perform the action. They build a typed `ApprovalSummary`, cache a `ToolApprovalRequest` under `ChatCacheKeyReference.ManualApproval(sessionId)` and return `{ ok, message }`. `WorkflowChatManager` then emits `ChatStreamEventApproval`. MAF's native approval is unusable here (incompatible with handoff workflows — [agent-framework#5621](https://github.com/microsoft/agent-framework/issues/5621)).
-- **Approval handlers**: `IToolApprovalHandler` implementations registered with `AddKeyedScoped` keyed on the tool name, which is also the JSON polymorphic discriminator of `ToolApprovalRequest` / `ApprovalSummary`. Adding an approvable tool means adding all three in sync: constant, derived request/summary types, keyed handler.
+- **Providers**: `AddCoreAgentServices()` registers an `IChatClient`, an embedding generator and an `IDecisionClient` (`Decision/LlamaDecisionClient.cs`), each with its own OpenAI-compatible endpoint under `AIProviders:`. Agents never talk to a provider SDK directly.
+- **Agents**: three, built per session by `AgentFactory.CreateChatAgents(sessionId)` and returned as `AgentTeam(General, Booking, Management)`. Ids in `Common/AgetNames.cs` (`triage_agent`, used by the general agent; `booking_agent`; `management_agent`). The general agent has no tools and answers what the other two do not cover. `BuildSharedRules()` is shared by booking and management; the general prompt has its own rules.
+- **Workflow**: `WorkflowFactory` builds a graph: `TriageExecutor` asks the decision model for a `RoutedAgent`, and an edge leads to one `AgentExecutor` (booking, management or general), so one agent answers each turn. It is rebuilt on every request; there is no MAF checkpointing.
+- **History and memory**: `WorkflowSession.Messages` is the conversation history; `AgentExecutor` creates a new `AgentSession` each turn, except when resuming an approval, and strips approval request/response contents from the history. Long-term memory comes from `Neo4jMemoryContextProvider` (all agents) and memory tools (booking and management), scoped with `WithMemoryIdentity(userId, sessionId)` under `StrictMultiTenant` isolation.
+- **Tools**: methods on `BookingTools` / `ManagementTools`, exposed via `[DisplayName]` + `[Description]`. Names live as constants in `BookingToolNames` / `ManagementToolNames` — never hardcode a tool name string. Every tool returns a JSON envelope: `{ "ok": true, ... }` or `{ "ok": false, "error": "..." }`. Keep payloads small (paginate, project to slim records) — the context budget is tight.
+- **Tool approval (MAF native)**: `confirm_booking`, `pay_booking` and `cancel_booking` are wrapped in `ApprovalRequiredAIFunction` in `AgentFactory`; the tool body performs the action and runs only after approval. An action that needs approval must never be registered unwrapped.
+  1. The agent returns a `ToolApprovalRequestContent`. `AgentExecutor` builds the `ApprovalSummary` and emits `ApprovalEvent` with a `PendingApproval` (call id, user id, routed agent, serialized `AgentSession`, summary, request).
+  2. `WorkflowChatManager` caches it under `ChatCacheKeyReference.PendingApproval(sessionId)` (10-minute TTL) and emits `ChatStreamEventApproval`.
+  3. `StartChatStreamWithApprovalAsync` checks call id and user, removes the key **before** running, and the workflow resumes on the same agent with the deserialized session and `CreateResponse(approved, reason)`. The serialized session is required: MAF binds a response to the request recorded in it. The check-and-remove is not atomic.
+- **Approval summaries**: `IApprovalSummaryBuilder` implementations in `Chat/Approvals/`, registered with `AddKeyedScoped` keyed on the tool name. Each parses its own arguments (they arrive as `JsonElement`) and throws a `ControlledException` on invalid data; `AgentExecutor` then shows the message to the user and opens no dialog. Adding an approvable tool means: name constant, `ApprovalRequiredAIFunction` wrapping, summary type with its `[JsonDerivedType]` in `Models/ApprovalSummary.cs`, and keyed builder.
 - **Session state**: `WorkflowSession(SessionId, UserId, Messages)` in `DaprCacheService`, keys built from `ChatCacheKeyReference` (`chat:{id}:state`, `:draft`, `:approval-pending`), 10-minute TTL. `LoadSessionAsync` enforces `UserId` ownership — do not bypass it.
 - **Compaction**: one `IChatReducer` singleton = `PipelineCompactionStrategy(BookingContextCompactionStrategy, TruncationCompactionStrategy(...))`. The MAF compaction API is experimental — it needs `#pragma warning disable MAAI001`.
 - **Streaming**: `IChatManager` yields `ChatStreamEvent`; `ChatModule` maps them to SSE events `token`, `approval_required`, `failed`. The frontend uses the event **name** as the polymorphic discriminator, so renaming an event is a breaking change on both sides (`CruiseBooking.Web/src/Integrations/Models/`).
@@ -99,8 +104,8 @@ Clean Architecture split into three bounded hosts (`Core`, `Cruises`, `Jobs`) ov
 - `ConnectionStrings:CruisesDb` — PostgreSQL connection string (injected by Aspire; use user secrets standalone)
 - `Keycloak:Authority` / `Keycloak:Audience` — realm URL and client ID
 - `CheckIn:FrontendBaseUrl` — frontend base URL used to build the check-in link
-- `AIProviders:Local:BaseUrl` / `AIProviders:Local:Model` — local LLM endpoint and model (default agent provider)
-- `AIProviders:External:Enabled` / `AIProviders:External:BaseUrl` / `AIProviders:External:Model` / `AIProviders:External:ApiKey` — switches the agents to an external provider (or any OpenAI-compatible gateway); key via user secrets
+- `AIProviders:Chat` / `AIProviders:Embedding` / `AIProviders:Decision` — each with `BaseUrl`, `Model` and `ApiKey` (keys via user secrets)
+- `Neo4j:Uri` / `Neo4j:Username` / `Neo4j:Password` — agent memory database
 - `Stripe:SecretKey` / `Stripe:PublishableKey` — Stripe API keys (user secrets)
 - `LockedCabins:ExpirationMinutes` — how long a cabin lock survives before cleanup is scheduled
 

@@ -82,9 +82,9 @@ public static class DependencyInjection
         builder.Services.AddScoped<IWorkflowFactory, WorkflowFactory>();
         builder.Services.AddScoped<IChatManager, WorkflowChatManager>();
 
-        builder.Services.AddKeyedScoped<IToolApprovalHandler, ConfirmBookingApprovalHandler>(BookingToolNames.ConfirmBooking);
-        builder.Services.AddKeyedScoped<IToolApprovalHandler, PayBookingApprovalHandler>(PostSalesToolNames.PayBooking);
-        builder.Services.AddKeyedScoped<IToolApprovalHandler, CancelBookingApprovalHandler>(PostSalesToolNames.CancelBooking);
+        builder.Services.AddKeyedScoped<IApprovalSummaryBuilder, PayBookingSummaryBuilder>(ManagementToolNames.PayBooking);
+        builder.Services.AddKeyedScoped<IApprovalSummaryBuilder, CancelBookingSummaryBuilder>(ManagementToolNames.CancelBooking);
+        builder.Services.AddKeyedScoped<IApprovalSummaryBuilder, ConfirmBookingSummaryBuilder>(BookingToolNames.ConfirmBooking);
 
 #pragma warning disable MAAI001 // El framework de compaction esta actualmente en fase experimental
         builder.Services.AddSingleton<IChatReducer>(_ => new PipelineCompactionStrategy(

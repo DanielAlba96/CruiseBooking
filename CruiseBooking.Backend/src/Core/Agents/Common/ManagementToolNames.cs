@@ -1,14 +1,14 @@
 ﻿namespace Core.Agents.Common;
 
 /// <summary>
-/// Nombres con los que las herramientas de post-venta se exponen al modelo de lenguaje.
+/// Nombres con los que las herramientas de gestión de reservas se exponen al modelo de lenguaje.
 /// Coinciden con el <see cref="System.ComponentModel.DisplayNameAttribute"/> de cada método de
-/// <c>PostSalesTools</c> y son los que aparecen en <c>FunctionCallContent.Name</c>.
-/// <see cref="PayBooking"/> y <see cref="CancelBooking"/> se usan además como <c>ToolName</c> de la
-/// solicitud de aprobación, como discriminador de tipo en la serialización polimórfica y como clave
-/// de los servicios registrados con <c>AddKeyedScoped</c>.
+/// <c>ManagementTools</c> y son los que aparecen en <c>FunctionCallContent.Name</c>.
+/// <see cref="PayBooking"/> y <see cref="CancelBooking"/> se usan además como discriminador de tipo en la
+/// serialización polimórfica de <c>ApprovalSummary</c> y como clave de los <c>IApprovalSummaryBuilder</c>
+/// registrados con <c>AddKeyedScoped</c>.
 /// </summary>
-internal static class PostSalesToolNames
+internal static class ManagementToolNames
 {
     /// <summary>
     /// Listado de las reservas del usuario.

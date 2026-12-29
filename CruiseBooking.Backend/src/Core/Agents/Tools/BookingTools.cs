@@ -1,6 +1,9 @@
 ﻿using Core.Agents.Common;
 using Core.Agents.Models;
+using Core.Application.Common.CQRS;
+using Core.Application.Common.Exceptions;
 using Core.Application.Models;
+using Core.Application.UseCases.Bookings;
 using Shared.Domain.Exceptions;
 using Shared.Domain.Repositories;
 using Shared.Domain.Services;
@@ -19,7 +22,8 @@ internal sealed class BookingTools(
     IJobService jobService,
     ICacheService cacheService,
     UserInfo userInfo,
-    Guid sessionId)
+    Guid sessionId,
+    IMediator mediator)
 {
     private readonly ICruiseRepository _cruiseRepository = cruiseRepository;
     private readonly ICabinRepository _cabinRepository = cabinRepository;
@@ -27,6 +31,7 @@ internal sealed class BookingTools(
     private readonly IJobService _jobService = jobService;
     private readonly ICacheService _cacheService = cacheService;
     private readonly UserInfo _userInfo = userInfo;
+    private readonly IMediator _mediator = mediator;
 
     [DisplayName(BookingToolNames.SearchCruises)]
     [Description("Busca cruceros del catálogo filtrando por zona, duración y tipo. Todos los filtros son opcionales. Devuelve una lista paginada con 5 elementos y un indicador para saber si hay más páginas")]
@@ -250,62 +255,34 @@ internal sealed class BookingTools(
     }
 
     [DisplayName(BookingToolNames.ConfirmBooking)]
-    [Description("Genera un resumen de la reserva y lo deja pendiente de aprobación por parte del usuario")]
+    [Description("Confirma la reserva pendiente")]
     public async Task<string> ConfirmBooking()
     {
-        var draft = await _cacheService.GetAsync<BookingDraft>(ChatCacheKeyReference.Draft(sessionId));
-        if (draft is null || draft.Cabins.Count == 0)
+        try
         {
-            return JsonSerializer.Serialize(new { ok = false, error = "No hay camarotes en la reserva" });
+            var draft = await _cacheService.GetAsync<BookingDraft>(ChatCacheKeyReference.Draft(sessionId))
+            ?? throw new NotFoundException("El borrador ya no está disponible");
+
+            var bookingDto = new CreateBookingRequest
+            {
+                CruiseDateId = draft.CruiseDateId,
+                SelectedCabins = [.. draft.Cabins.Select(c => new BookingCabinSelection(c.Id, c.Occupants, c.Price))],
+                SelectedExtras = [.. draft.Extras.Select(e => e.ExtraId)]
+            };
+
+            await _mediator.Send(new CompleteBooking(bookingDto));
+            await _cacheService.RemoveAsync(ChatCacheKeyReference.Draft(sessionId));
+
+            return JsonSerializer.Serialize(new
+            {
+                ok = true,
+                message = "Se ha confirmado correctamente la reserva. Recuerda al usuario que debe realizar el pago lo antes posible y que tu puedes ayudarle a hacerlo."
+            });
         }
-
-        var summary = await BuildBookingSummary(draft);
-
-        ToolApprovalRequest approvalRequest = new ConfirmBookingApprovalRequest(
-            $"{BookingToolNames.ConfirmBooking}_{Guid.NewGuid()}",
-            BookingToolNames.ConfirmBooking,
-            summary);
-
-        await _cacheService.SetAsync(ChatCacheKeyReference.ManualApproval(sessionId), approvalRequest, TimeSpan.FromMinutes(10));
-
-        return JsonSerializer.Serialize(new
+        catch (ControlledException ex)
         {
-            ok = true,
-            message = "Se ha generado resumen de la reserva para su aprobación. Responde brevemente pidiendo al usuario que lo confirme, sin incluir ninguna informacion sobre ella"
-        });
-    }
-
-    private async Task<BookingConfirmationSummary> BuildBookingSummary(BookingDraft draft)
-    {
-        var availableExtras = await _extraRepository.GetExtrasAsync(draft.CruiseDateId);
-        var extraPrices = availableExtras.ToDictionary(e => e.ExtraId, e => e.Price);
-
-        List<SummaryCabinLine> cabins = [];
-        List<SummaryExtraLine> extras = [];
-
-        decimal total = 0.0m;
-
-        foreach (var cabin in draft.Cabins)
-        {
-            total += cabin.Price;
-            cabins.Add(new SummaryCabinLine(cabin.Name, cabin.Occupants, cabin.Price));
+            return JsonSerializer.Serialize(new { ok = false, error = ex.Message });
         }
-
-        foreach (var extra in draft.Extras)
-        {
-            var price = extraPrices[extra.ExtraId];
-            total += price;
-            extras.Add(new SummaryExtraLine(extra.Name, price));
-        }
-
-        return new BookingConfirmationSummary(
-            "Resumen de su reserva",
-            draft.CruiseName,
-            draft.ShipName,
-            draft.DepartureDate,
-            cabins,
-            extras,
-            total);
     }
 
     private sealed record CruiseRecord(

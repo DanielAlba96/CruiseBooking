@@ -11,14 +11,14 @@ internal interface IAgentFactory
     /// Builds the agents that serve the given chat session.
     /// </summary>
     /// <param name="sessionId">Identifier of the chat session. Scopes the booking draft in the cache.</param>
-    /// <returns>The agents and tool instances bound to that session.</returns>
+    /// <returns>The agents bound to that session.</returns>
     AgentTeam CreateChatAgents(Guid sessionId);
 }
 
 /// <summary>
 /// Agents and tool instances that serve a single chat session.
 /// </summary>
-/// <param name="General">Agent that starts the handoff workflows.</param>
+/// <param name="General">Fallback agent for requests that neither of the other two covers.</param>
 /// <param name="Booking">Agent that searches the catalogue and handles the booking process</param>
 /// <param name="Management">Agent that manages the bookings the user already has</param>
 internal sealed record AgentTeam(

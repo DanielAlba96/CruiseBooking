@@ -10,8 +10,7 @@ internal static class ChatCacheKeyReference
     private const string MessagesSuffix = "messages";
     private const string StateSuffix = "state";
     private const string DraftSuffix = "draft";
-    private const string ApprovalSuffix = "approval";
-    private const string ManualApprovalSuffix = "approval-pending";
+    private const string PendingApprovalSuffix = "approval-pending";
 
     /// <summary>
     /// Clave del historial de mensajes de la conversación.
@@ -35,17 +34,9 @@ internal static class ChatCacheKeyReference
     public static string Draft(Guid sessionId) => $"{Prefix}:{sessionId}:{DraftSuffix}";
 
     /// <summary>
-    /// Clave de la solicitud de aprobación de MAF asociada a una llamada de herramienta concreta.
+    /// Clave de la solicitud de aprobación pendiente para ejecutar una herramienta.
     /// </summary>
     /// <param name="sessionId">Identificador de la sesión de chat.</param>
-    /// <param name="toolCallId">Identificador de la llamada a la herramienta.</param>
     /// <returns>Clave de caché de la solicitud de aprobación.</returns>
-    public static string MAFApproval(Guid sessionId, string toolCallId) => $"{Prefix}:{sessionId}:{ApprovalSuffix}:{toolCallId}";
-
-    /// <summary>
-    /// Clave de la solicitud de aprobación pendiente gestionada manualmente fuera de MAF.
-    /// </summary>
-    /// <param name="sessionId">Identificador de la sesión de chat.</param>
-    /// <returns>Clave de caché de la aprobación pendiente.</returns>
-    public static string ManualApproval(Guid sessionId) => $"{Prefix}:{sessionId}:{ManualApprovalSuffix}";
+    public static string PendingApproval(Guid sessionId) => $"{Prefix}:{sessionId}:{PendingApprovalSuffix}";
 }

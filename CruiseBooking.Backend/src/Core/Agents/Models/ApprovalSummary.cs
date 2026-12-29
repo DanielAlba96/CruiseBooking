@@ -13,8 +13,8 @@ namespace Core.Agents.Models;
 /// <param name="Title">Título del resumen que se muestra al usuario.</param>
 [JsonPolymorphic]
 [JsonDerivedType(typeof(BookingConfirmationSummary), BookingToolNames.ConfirmBooking)]
-[JsonDerivedType(typeof(PaymentSummary), PostSalesToolNames.PayBooking)]
-[JsonDerivedType(typeof(CancellationSummary), PostSalesToolNames.CancelBooking)]
+[JsonDerivedType(typeof(PaymentSummary), ManagementToolNames.PayBooking)]
+[JsonDerivedType(typeof(CancellationSummary), ManagementToolNames.CancelBooking)]
 public abstract record ApprovalSummary(string Title);
 
 /// <summary>
