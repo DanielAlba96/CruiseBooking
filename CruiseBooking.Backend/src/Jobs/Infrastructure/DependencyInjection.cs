@@ -1,8 +1,8 @@
 ﻿using Jobs.Infrastructure.Options;
 using Jobs.Infrastructure.Services;
-using Shared.Domain.Services;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Shared.Domain.Services;
 
 namespace Jobs.Infrastructure;
 

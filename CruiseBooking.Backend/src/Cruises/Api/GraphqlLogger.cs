@@ -26,7 +26,7 @@ public class GraphqlLogger : ExecutionDiagnosticEventListener
     /// </summary>
     /// <param name="context">El contexto de la solicitud GraphQL que contiene la consulta a registrar.</param>
     /// <returns>Un objeto <see cref="IDisposable"/> que representa el ámbito de ejecución de la solicitud.</returns>
-    public override IDisposable ExecuteRequest(IRequestContext context)
+    public override IDisposable ExecuteRequest(RequestContext context)
     {
         if (context.Request.Document is not null)
         {

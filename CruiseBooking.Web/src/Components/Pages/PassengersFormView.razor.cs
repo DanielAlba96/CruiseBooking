@@ -118,7 +118,7 @@ public partial class PassengersFormView(NavigationManager navigationManager, ISn
         if (_form is null)
             return;
 
-        await _form.Validate();
+        await _form.ValidateAsync();
         if (!_form.IsValid)
             return;
 

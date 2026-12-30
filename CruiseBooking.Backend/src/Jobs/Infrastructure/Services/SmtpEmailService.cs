@@ -6,6 +6,7 @@ using MailKit.Net.Smtp;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using MimeKit;
+using MailKit;
 using Jobs.Application.Common.Exceptions;
 using Jobs.Infrastructure.Resources;
 

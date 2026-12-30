@@ -23,8 +23,8 @@
         <AuthorizeView>
             <Authorized>
                 <MudMenu AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-                    <ActivatorContent>
-                        <MudIconButton Icon="@Icons.Material.Filled.AccountCircle" Color="Color.Inherit" Edge="Edge.End" />
+                    <ActivatorContent Context="userMenu">
+                        <MudIconButton Icon="@Icons.Material.Filled.AccountCircle" Color="Color.Inherit" Edge="Edge.End" OnClick="@userMenu.ToggleAsync" />
                     </ActivatorContent>
                     <ChildContent>
                         <MudStack Class="pa-4" Style="min-width: 280px;" Spacing="0">

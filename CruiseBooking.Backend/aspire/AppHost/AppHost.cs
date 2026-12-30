@@ -38,7 +38,7 @@ var daprConfigJobs = new DaprSidecarOptions
     ResourcesPaths = ["../../src/Jobs/Api/ResourcesLocal"]
 };
 
-builder.AddProject<Projects.Core_Api>("core-api")
+builder.AddDotnetProject("core-api", "../../src/Core/Api/Core.Api.csproj")
     .WaitFor(cruisesdb)
     .WaitFor(daprStateDb)
     .WaitFor(rabbit)
@@ -58,7 +58,7 @@ builder.AddProject<Projects.Core_Api>("core-api")
                 }));
     });
 
-builder.AddProject<Projects.Jobs_Api>("jobs-api")
+builder.AddDotnetProject("jobs-api", "../../src/Jobs/Api/Jobs.Api.csproj")
     .WaitFor(cruisesdb)
     .WaitFor(rabbit)
     .WaitFor(mailpit)
@@ -76,8 +76,8 @@ builder.AddProject<Projects.Jobs_Api>("jobs-api")
                  }));
      });
 
-builder.AddProject<Projects.Cruises_Api>("cruise-data-api")
+builder.AddDotnetProject("cruise-data-api", "../../src/Cruises/Api/Cruises.Api.csproj")
     .WaitFor(cruisesdb)
     .WithReference(cruisesdb);
 
-builder.Build().Run();
+await builder.Build().RunAsync();

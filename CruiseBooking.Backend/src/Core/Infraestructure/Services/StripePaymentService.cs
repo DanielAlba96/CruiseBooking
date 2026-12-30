@@ -123,7 +123,7 @@ internal class StripePaymentService(ILoggerFactory loggerFactory) : IPaymentServ
             var options = new SetupIntentCreateOptions
             {
                 Customer = customerId,
-                PaymentMethodTypes = ["card"],
+                AllowedPaymentMethodTypes = ["card"],
                 Usage = "off_session"
             };
 

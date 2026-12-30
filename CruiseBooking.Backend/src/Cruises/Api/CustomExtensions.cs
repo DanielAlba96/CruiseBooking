@@ -29,6 +29,7 @@ public static class CustomExtensions
                 opt.IncludeTotalCount = true;
             })
             .RegisterDbContextFactory<CruisesDbContext>()
+            .AddApplicationService<ILogger<GraphqlLogger>>()
             .AddDiagnosticEventListener<GraphqlLogger>();
 
         return builder;

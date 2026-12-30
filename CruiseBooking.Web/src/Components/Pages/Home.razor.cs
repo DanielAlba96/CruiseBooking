@@ -17,7 +17,7 @@ public partial class Home(ICruisesClient client, NavigationManager navigationMan
 
     DateRange _originDateRange = new(DateTime.Now, DateTime.Now.AddYears(1));
     IEnumerable<string> _originPorts = [];
-    IEnumerable<string> _selectedOriginPorts = [];
+    IReadOnlyCollection<string> _selectedOriginPorts = [];
     int MaxDuration = 365;
     bool _adultsOnly = false;
     bool _featuredOnly = false;
