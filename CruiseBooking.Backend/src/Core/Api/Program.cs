@@ -21,6 +21,8 @@ builder.AddCoreInfrastructureServices();
 builder.Services.AddCoreApplicationServices();
 builder.AddCoreAgentServices();
 
+builder.Services.AddAGUIServer();
+
 builder.Services.AddOpenApi(options => options.AddDocumentTransformer<KeycloakOAuth2SecuritySchemeTransformer>());
 
 builder.Services.AddHttpContextAccessor();

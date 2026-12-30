@@ -4,7 +4,7 @@ namespace CruiseBooking.Integrations.Models;
 
 /// <summary>
 /// Resumen estructurado de una operación pendiente de aprobación.
-/// Espejo de la jerarquía que emite el backend en el evento <c>approval_required</c>:
+/// Espejo de la jerarquía que emite el backend en el argumento <c>summary</c> de la solicitud de aprobación:
 /// los discriminadores deben coincidir con los nombres de herramienta del servidor.
 /// Los importes y fechas llegan sin formatear; el formato se aplica en la interfaz.
 /// </summary>

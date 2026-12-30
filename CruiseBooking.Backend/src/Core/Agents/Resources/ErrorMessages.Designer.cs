@@ -70,6 +70,33 @@ namespace Core.Agents.Resources {
         }
 
         /// <summary>
+        ///   Busca una cadena traducida similar a El mensaje está vacío o supera los 2000 caracteres..
+        /// </summary>
+        public static string InvalidMessageLength {
+            get {
+                return ResourceManager.GetString("InvalidMessageLength", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Busca una cadena traducida similar a El threadId debe ser un GUID..
+        /// </summary>
+        public static string InvalidThreadId {
+            get {
+                return ResourceManager.GetString("InvalidThreadId", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Busca una cadena traducida similar a El agente solo admite peticiones AG-UI..
+        /// </summary>
+        public static string NotAguiRequest {
+            get {
+                return ResourceManager.GetString("NotAguiRequest", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Busca una cadena traducida similar a No tiene permiso para acceder a esta conversación..
         /// </summary>
         public static string SessionAccessDenied {

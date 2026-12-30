@@ -86,6 +86,8 @@ public static class DependencyInjection
         builder.Services.AddKeyedScoped<IApprovalSummaryBuilder, CancelBookingSummaryBuilder>(ManagementToolNames.CancelBooking);
         builder.Services.AddKeyedScoped<IApprovalSummaryBuilder, ConfirmBookingSummaryBuilder>(BookingToolNames.ConfirmBooking);
 
+        builder.Services.AddScoped<CruiseAssistantAgent>();
+
 #pragma warning disable MAAI001 // El framework de compaction esta actualmente en fase experimental
         builder.Services.AddSingleton<IChatReducer>(_ => new PipelineCompactionStrategy(
             new BookingContextCompactionStrategy(),

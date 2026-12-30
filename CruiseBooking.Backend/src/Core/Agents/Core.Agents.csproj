@@ -13,6 +13,7 @@
   <ItemGroup>
     <PackageReference Include="AgentMemory" Version="2.3.1" />
     <PackageReference Include="AgentMemory.AgentFramework" Version="2.3.1" />
+    <PackageReference Include="AGUI.Server" Version="1.0.1" />
     <PackageReference Include="Microsoft.Agents.AI" Version="1.29.0" />
     <PackageReference Include="Microsoft.Agents.AI.Workflows" Version="1.29.0" />
     <PackageReference Include="Microsoft.Agents.AI.Workflows.Generators" Version="1.29.0">

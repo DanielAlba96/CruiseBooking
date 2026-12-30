@@ -46,7 +46,7 @@ src/
     Shared/         # Cross-page components: PaymentMethodSelector, CardBrandIcon
   Endpoints/        # Minimal API endpoints (auth flow: /login, /login-callback, /logout)
   GraphQL/          # schema.graphql + query files (Queries/); generated client at obj/Debug/{tfm}/berry/CruisesClient.Client.cs (source-generated build output, not checked in), registered via AddCruisesClient() in Program.cs
-  Integrations/     # IBookingApi, IChatApi (Refit interfaces), AuthHeaderHandler (token refresh DelegatingHandler)
+  Integrations/     # IBookingApi (Refit interface), AuthHeaderHandler (token refresh DelegatingHandler), Models/
   Mappings/         # Manual mapper: GraphQL → domain DTOs
   Services/         # BookingStateService, AuthTokenStateService, StripeOptions, Dtos/
   Services/Api/     # IBookingApiService + ApiResult: facade over IBookingApi; Api/CheckIn/ = check-in gateways
@@ -102,4 +102,4 @@ Each page validates prior steps on `OnInitializedAsync` and redirects back if in
 - **Token handling**: `AuthHeaderHandler` (DelegatingHandler registered on Refit) reads the access token from the cookie auth ticket, refreshes it against Keycloak when within 1 minute of expiry, updates `AuthTokenStateService` (in-memory cache to avoid repeated cookie reads on the same Blazor circuit), and attaches it as `Bearer` on every Refit request.
 - **Auth endpoints**: `/login` challenges OIDC; `/login-callback` upserts the user in the backend then redirects; `/logout` signs out both cookie and OIDC schemes. `Routes.razor` redirects unauthenticated users to `/login` via `RedirectToLogin`.
 - **OIDC client secret**: `Program.cs` reads it from config (`Keycloak:ClientSecret`, `cruises-ui` client) and throws if missing. Placeholder value lives in `appsettings.json` — use `dotnet user-secrets` for real deployments.
-- **AI chat**: `Chat` page calls `IChatApi.StreamChat` (Refit, `Integrations/IChatApi.cs`) directly — bypasses `IBookingApiService`/`ApiResult`, since it streams Server-Sent Events (`SseParser`) instead of returning a single response. Each circuit gets a fresh `Guid` session id on `OnInitializedAsync`. Assistant replies render as Markdown via Markdig (`RenderMarkdown`).
+- **AI chat**: the `Chat` page uses the injected `IChatClient` (`AGUIChatClient`, registered in `Program.cs` with `AuthHeaderHandler`) against the AG-UI endpoint `POST /api/chat` — it bypasses `IBookingApiService`/`ApiResult`, since the response is a stream. It sends only the latest message, since the backend owns the history, and uses a per-circuit `Guid` session id as `ConversationId`. Approvals arrive as `ToolApprovalRequestContent` (the `summary` argument is an `ApprovalSummary`) and are answered with `CreateResponse(approved)`; errors arrive as `ErrorContent`. Assistant replies render as Markdown via Markdig (`MarkdownRenderer`).

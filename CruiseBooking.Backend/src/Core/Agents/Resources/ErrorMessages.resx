@@ -133,4 +133,16 @@
     <value>El Id de sesión no coincide con la sesión almacenada.</value>
     <comment>El identificador solicitado no coincide con el de la sesión recuperada de la caché.</comment>
   </data>
+  <data name="InvalidMessageLength" xml:space="preserve">
+    <value>El mensaje está vacío o supera los 2000 caracteres.</value>
+    <comment>El mensaje del usuario recibido por AG-UI no cumple los límites.</comment>
+  </data>
+  <data name="InvalidThreadId" xml:space="preserve">
+    <value>El threadId debe ser un GUID.</value>
+    <comment>El threadId de AG-UI se usa como identificador de sesión.</comment>
+  </data>
+  <data name="NotAguiRequest" xml:space="preserve">
+    <value>El agente solo admite peticiones AG-UI.</value>
+    <comment>El agente se ha invocado sin un RunAgentInput.</comment>
+  </data>
 </root>

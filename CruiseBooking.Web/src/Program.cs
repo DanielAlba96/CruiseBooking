@@ -1,4 +1,5 @@
-﻿using CruiseBooking.Components;
+﻿using AGUI.Client;
+using CruiseBooking.Components;
 using CruiseBooking.Endpoints;
 using CruiseBooking.Integrations;
 using CruiseBooking.Services;
@@ -6,6 +7,7 @@ using CruiseBooking.Services.Api;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.AI;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using MudBlazor.Services;
 using Refit;
@@ -42,14 +44,20 @@ builder.Services.AddRefitClient<IBookingApi>()
 
 builder.Services.AddScoped<IBookingApiService, BookingApiService>();
 
-builder.Services.AddRefitClient<IChatApi>()
-    .ConfigureHttpClient(client =>
-    {
-        client.BaseAddress = new Uri(bookingApiUrl);
-        client.Timeout = Timeout.InfiniteTimeSpan;
-        client.DefaultRequestHeaders.ExpectContinue = false;
-    })
-    .AddHttpMessageHandler<AuthHeaderHandler>();
+builder.Services.AddHttpClient("chat", client =>
+{
+    client.BaseAddress = new Uri(bookingApiUrl);
+    client.Timeout = Timeout.InfiniteTimeSpan;
+    client.DefaultRequestHeaders.ExpectContinue = false;
+})
+.AddHttpMessageHandler<AuthHeaderHandler>();
+
+builder.Services.AddTransient<IChatClient>(sp => new AGUIChatClient(
+    new AGUIChatClientOptions
+    (
+        sp.GetRequiredService<IHttpClientFactory>().CreateClient("chat"),
+        "/api/chat"
+    )));
 
 builder.Services.AddAuthentication(OpenIdConnectDefaults.AuthenticationScheme)
     .AddOpenIdConnect(OpenIdConnectDefaults.AuthenticationScheme, options =>

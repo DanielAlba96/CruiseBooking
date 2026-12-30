@@ -1,23 +1,19 @@
 ﻿using CruiseBooking.Components.Shared;
-using CruiseBooking.Integrations;
 using CruiseBooking.Integrations.Models;
 using CruiseBooking.Vms;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor;
-using System.Net.ServerSentEvents;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
+using Microsoft.Extensions.AI;
 
 namespace CruiseBooking.Components.Pages;
 
 /// <summary>
 /// Proporciona una interfaz de chat en tiempo real con un asistente de IA para asistencia en reservas de cruceros.
 /// </summary>
-public partial class Chat(IChatApi chatApi, IDialogService dialogService, ISnackbar snackbar, ILogger<Chat> logger) : IAsyncDisposable
+public partial class Chat(IChatClient chatClient, IDialogService dialogService, ISnackbar snackbar, ILogger<Chat> logger) : IAsyncDisposable
 {
-    const string TokenEvent = "token";
-    const string ApprovalRequiredEvent = "approval_required";
-    const string FailedEvent = "failed";
+    const string UnexpectedErrorMessage = "Se ha producido un error que impide continuar con la conversación.";
     const string GreetingMessage = "¡Hola! Bienvenido a Cruceros Marejada. Desde este chat podemos ayudarle a reservar un crucero adaptado a sus necesidades o realizar cambios en sus reservas existentes.";
 
     static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -31,7 +27,7 @@ public partial class Chat(IChatApi chatApi, IDialogService dialogService, ISnack
         FullWidth = true
     };
 
-    readonly IChatApi _chatApi = chatApi;
+    readonly IChatClient _chatClient = chatClient;
     readonly IDialogService _dialogService = dialogService;
     readonly ISnackbar _snackbar = snackbar;
     readonly ILogger<Chat> _logger = logger;
@@ -96,47 +92,49 @@ public partial class Chat(IChatApi chatApi, IDialogService dialogService, ISnack
         string? errorReason = null;
         try
         {
-            var stream = ReadEventsAsync(
-                _chatApi.StreamChat(_sessionId, new ChatMessageRequest(triggerMessage), _cts.Token), _cts.Token);
+            var options = new ChatOptions { ConversationId = _sessionId.ToString() };
+            ChatMessage? next = new(ChatRole.User, triggerMessage);
 
-            while (stream is not null)
+            while (next is not null)
             {
-                ChatStreamEventApproval? pendingApproval = null;
+                ToolApprovalRequestContent? pending = null;
 
-                await foreach (var chatEvent in stream)
+                await foreach (var update in _chatClient.GetStreamingResponseAsync([next], options, _cts.Token))
                 {
-                    switch (chatEvent)
+                    foreach (var content in update.Contents)
                     {
-                        case ChatStreamEventToken token:
-                            received++;
-                            assistant.Content += token.Text;
-                            await InvokeAsync(StateHasChanged);
-                            break;
+                        switch (content)
+                        {
+                            case TextContent text:
+                                received++;
+                                assistant.Content += text.Text;
+                                await InvokeAsync(StateHasChanged);
+                                break;
 
-                        case ChatStreamEventApproval approval:
-                            pendingApproval = approval;
-                            break;
+                            case ToolApprovalRequestContent approval:
+                                pending = approval;
+                                break;
 
-                        case ChatStreamEventError error:
-                            errorReason = error.Reason;
-                            pendingApproval = null;
-                            _logger.LogError("El asistente devolvió un error (sesión {SessionId}): {Reason}", _sessionId, error.Reason);
-                            break;
+                            case ErrorContent error:
+                                errorReason = error.ErrorCode == "StreamingError" ? UnexpectedErrorMessage : error.Message;
+                                pending = null;
+                                _logger.LogError("El asistente devolvió un error (sesión {SessionId}): {Reason}", _sessionId, error.Message);
+                                break;
+                        }
                     }
 
                     if (errorReason is not null)
                         break;
                 }
 
-                stream = null;
+                next = null;
 
-                if (pendingApproval is not null)
+                if (pending is not null)
                 {
-                    var approved = await ConfirmApprovalAsync(pendingApproval.Summary);
+                    var summary = ReadSummary(pending);
+                    var approved = summary is not null && await ConfirmApprovalAsync(summary);
 
-                    stream = ReadEventsAsync(
-                        _chatApi.SubmitApproval(_sessionId, pendingApproval.CallId, new ApprovalDecisionRequest(approved), _cts.Token),
-                        _cts.Token);
+                    next = new(ChatRole.User, [pending.CreateResponse(approved)]);
                 }
             }
 
@@ -184,26 +182,12 @@ public partial class Chat(IChatApi chatApi, IDialogService dialogService, ISnack
         return result is { Canceled: false, Data: bool approved } && approved;
     }
 
-    static async IAsyncEnumerable<ChatStreamEvent> ReadEventsAsync(
-        Task<Stream> streamRequest,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        await using var stream = await streamRequest;
-
-        await foreach (SseItem<ChatStreamEvent?> item in SseParser.Create<ChatStreamEvent?>(stream, ParseEvent).EnumerateAsync(cancellationToken))
-        {
-            if (item.Data is not null)
-                yield return item.Data;
-        }
-    }
-
-    static ChatStreamEvent? ParseEvent(string eventType, ReadOnlySpan<byte> data) => eventType switch
-    {
-        TokenEvent => JsonSerializer.Deserialize<ChatStreamEventToken>(data, JsonOptions),
-        ApprovalRequiredEvent => JsonSerializer.Deserialize<ChatStreamEventApproval>(data, JsonOptions),
-        FailedEvent => JsonSerializer.Deserialize<ChatStreamEventError>(data, JsonOptions),
-        _ => null
-    };
+    static ApprovalSummary? ReadSummary(ToolApprovalRequestContent request)
+    => request.ToolCall is FunctionCallContent { Arguments: { } arguments }
+        && arguments.TryGetValue("summary", out var value)
+        && value is JsonElement json
+            ? json.Deserialize<ApprovalSummary>(JsonOptions)
+            : null;
 
     static string BubbleStyle(ChatMessageVm msg) => msg.IsUser
         ? "max-width: 75%; background: var(--mud-palette-primary); color: var(--mud-palette-primary-text);"
